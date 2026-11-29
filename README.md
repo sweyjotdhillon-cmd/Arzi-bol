@@ -37,3 +37,28 @@ Arzi-Bol is an enterprise-grade, voice-first web application designed for India'
 ## 💻 Local Development (Docker)
 
 The application includes a `docker-compose.yml` configured to use Cloudflare's `wrangler` emulator, ensuring a 1:1 parity between local testing and the live edge deployment.
+
+- **Frontend UI:** `http://localhost:5173` (port `5173`)
+- **Cloudflare Worker API:** `http://localhost:8788` (port `8788`, automatically proxied via `/api` from port `5173`)
+
+### Quick Start with Docker
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Then open **`http://localhost:5173`** in your browser. Without API keys in `.env` or Settings, the app runs in **Local Demo Mode**; you can also configure your own Sarvam AI and LLM provider keys (Gemini, OpenAI, Anthropic, or OpenRouter) directly in the UI Settings modal.
+
+### Quick Start without Docker
+
+```bash
+# Terminal 1: Start the Cloudflare Worker API on port 8788
+npx wrangler dev --config wrangler.jsonc --local --port 8788
+
+# Terminal 2: Start the Vite Frontend on port 5173
+npm --prefix frontend install
+npm --prefix frontend run dev
+```
+
+Open **`http://localhost:5173`** in your browser.

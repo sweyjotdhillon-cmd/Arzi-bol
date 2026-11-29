@@ -8,14 +8,21 @@ import FormData from 'form-data';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
-const RAW_ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || 'http://localhost:8080';
+const DEFAULT_ALLOWED_ORIGINS = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+];
+const RAW_ALLOWED_ORIGIN =
+  process.env.ALLOWED_ORIGIN || DEFAULT_ALLOWED_ORIGINS.join(',');
 const ALLOWED_ORIGINS = new Set(
   RAW_ALLOWED_ORIGIN.split(',')
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0 && origin !== '*')
 );
 if (ALLOWED_ORIGINS.size === 0) {
-  ALLOWED_ORIGINS.add('http://localhost:8080');
+  for (const origin of DEFAULT_ALLOWED_ORIGINS) {
+    ALLOWED_ORIGINS.add(origin);
+  }
 }
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;

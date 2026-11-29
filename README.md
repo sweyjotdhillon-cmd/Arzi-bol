@@ -97,9 +97,12 @@ If running directly on your host machine with Node.js, **you must build `fronten
   ```bash
   npm install
   ```
-- **Step 2:** Install frontend dependencies and build `frontend/dist` (the Worker requires `frontend/dist` to exist):
+- **Step 2:** Navigate to the frontend and build the assets (the Worker requires `frontend/dist` to exist):
   ```bash
-  cd frontend && npm install && npm run build && cd ..
+  cd frontend
+  npm install
+  npm run build
+  cd ..
   ```
 - **Step 3:** Create a `.dev.vars` file at the **root** of the project (next to `wrangler.jsonc`), **NOT** inside `worker/`, and populate your API keys (`SARVAM_API_KEY`, `GEMINI_API_KEY`, etc.).
 - **Step 4:** Start the local Cloudflare Worker server from the project root:
@@ -115,4 +118,4 @@ If running directly on your host machine with Node.js, **you must build `fronten
 > **Important Browser Security Restriction:**
 > To test the microphone on a phone (iOS Safari or Android Chrome), you **must** use **Cloudflare Tunnels** (`*.trycloudflare.com`) or **ngrok** (`*.ngrok-free.app`). Mobile browsers strictly block `navigator.mediaDevices.getUserMedia` over plain HTTP LAN IP addresses (e.g., `http://192.168.x.x:5173`), requiring a valid `https://` origin (or `localhost` on the host machine).
 >
-> For example, expose the frontend/worker over HTTPS using Cloudflare Quick Tunnels (`cloudflared tunnel --url http://localhost:5173`) or ngrok (`ngrok http 5173`). Both `*.trycloudflare.com` and `*.ngrok-free.app` origins are explicitly permitted by the Worker's CORS validator.
+> If you are running Option 1 (Docker), tunnel port 5173 (`cloudflared tunnel --url http://localhost:5173`). If you are running Option 2 (Localhost), tunnel port 8788 (`cloudflared tunnel --url http://localhost:8788`). Both `*.trycloudflare.com` and `*.ngrok-free.app` origins are explicitly permitted by the Worker's CORS validator.

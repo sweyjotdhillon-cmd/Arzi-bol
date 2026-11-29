@@ -213,6 +213,11 @@ function isLanHostname(hostname: string): boolean {
   );
 }
 
+const localDevOrigins = new Set([
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]);
+
 function isLocalOrLanOrigin(origin: string): boolean {
   try {
     const parsed = new URL(origin);
@@ -255,7 +260,8 @@ function validateCors(
       isAllowed = allowedSet.has(requestOrigin);
     }
     if (!isAllowed && isLocalHost) {
-      isAllowed = isLocalOrLanOrigin(requestOrigin);
+      isAllowed =
+        localDevOrigins.has(requestOrigin) || isLocalOrLanOrigin(requestOrigin);
     }
 
     if (!isAllowed) {

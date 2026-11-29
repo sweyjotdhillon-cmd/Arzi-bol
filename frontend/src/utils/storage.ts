@@ -3,10 +3,10 @@ export type LlmProvider = 'gemini' | 'openai' | 'anthropic' | 'openrouter';
 export const DEFAULT_LLM_PROVIDER: LlmProvider = 'gemini';
 
 export const DEFAULT_MODEL_BY_PROVIDER: Record<LlmProvider, string> = {
-  gemini: 'gemini-2.5-flash',
+  gemini: 'gemini-1.5-flash',
   openai: 'gpt-4o',
-  anthropic: 'claude-3-5-sonnet-latest',
-  openrouter: 'google/gemini-flash-1.5',
+  anthropic: 'claude-3-5-sonnet-20241022',
+  openrouter: 'google/gemini-1.5-flash',
 };
 
 export const DEFAULT_GEMINI_MODEL = DEFAULT_MODEL_BY_PROVIDER.gemini;

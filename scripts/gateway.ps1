@@ -56,52 +56,61 @@ try {
         Info "Not a git repository; skipping git checks."
     }
 
-    # 2. Node.js checks
-    if (Test-Path "package.json") {
+    # 2. Node.js checks (root, frontend, backend)
+    $nodeDirs = @(".", "frontend", "backend") | Where-Object { Test-Path (Join-Path $_ "package.json") }
+    if ($nodeDirs.Count -gt 0) {
         if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Fail "Node.js is required when package.json is present." }
         if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { Fail "npm is required when package.json is present." }
 
-        $pkg = Get-Content "package.json" -Raw | ConvertFrom-Json
-        $scripts = $pkg.scripts
+        foreach ($dir in $nodeDirs) {
+            Push-Location $dir
+            try {
+                $pkg = Get-Content "package.json" -Raw | ConvertFrom-Json
+                $scripts = $pkg.scripts
+                $label = if ($dir -eq ".") { "root" } else { $dir }
 
-        if ($scripts -and $scripts.PSObject.Properties["lint"]) {
-            Info "Running npm run lint..."
-            npm run lint
-            if ($LASTEXITCODE -ne 0) { Fail "Lint failed." }
-            Pass "Lint passed"
-        }
+                if ($scripts -and $scripts.PSObject.Properties["lint"]) {
+                    Info "Running npm run lint in $label..."
+                    npm run lint
+                    if ($LASTEXITCODE -ne 0) { Fail "Lint failed in $label." }
+                    Pass "Lint passed ($label)"
+                }
 
-        if ($scripts -and $scripts.PSObject.Properties["typecheck"]) {
-            Info "Running npm run typecheck..."
-            npm run typecheck
-            if ($LASTEXITCODE -ne 0) { Fail "Typecheck failed." }
-            Pass "Typecheck passed"
-        } elseif (Test-Path "tsconfig.json") {
-            Info "Running npx tsc --noEmit..."
-            npx tsc --noEmit
-            if ($LASTEXITCODE -ne 0) { Fail "TypeScript check failed." }
-            Pass "TypeScript check passed"
-        }
+                if ($scripts -and $scripts.PSObject.Properties["typecheck"]) {
+                    Info "Running npm run typecheck in $label..."
+                    npm run typecheck
+                    if ($LASTEXITCODE -ne 0) { Fail "Typecheck failed in $label." }
+                    Pass "Typecheck passed ($label)"
+                } elseif (Test-Path "tsconfig.json") {
+                    Info "Running npx tsc --noEmit in $label..."
+                    npx tsc --noEmit
+                    if ($LASTEXITCODE -ne 0) { Fail "TypeScript check failed in $label." }
+                    Pass "TypeScript check passed ($label)"
+                }
 
-        if ($scripts -and $scripts.PSObject.Properties["test"]) {
-            Info "Running npm test..."
-            npm test
-            if ($LASTEXITCODE -ne 0) { Fail "Tests failed." }
-            Pass "Tests passed"
-        }
+                if ($scripts -and $scripts.PSObject.Properties["test"]) {
+                    Info "Running npm test in $label..."
+                    npm test
+                    if ($LASTEXITCODE -ne 0) { Fail "Tests failed in $label." }
+                    Pass "Tests passed ($label)"
+                }
 
-        if ($scripts -and $scripts.PSObject.Properties["build"]) {
-            Info "Running npm run build..."
-            npm run build
-            if ($LASTEXITCODE -ne 0) { Fail "Build failed." }
-            Pass "Build passed"
-        }
+                if ($scripts -and $scripts.PSObject.Properties["build"]) {
+                    Info "Running npm run build in $label..."
+                    npm run build
+                    if ($LASTEXITCODE -ne 0) { Fail "Build failed in $label." }
+                    Pass "Build passed ($label)"
+                }
 
-        if (Test-Path "package-lock.json") {
-            Info "Running npm audit --audit-level=high..."
-            npm audit --audit-level=high
-            if ($LASTEXITCODE -ne 0) { Fail "Dependency security audit failed." }
-            Pass "Dependency security audit passed"
+                if (Test-Path "package-lock.json") {
+                    Info "Running npm audit --audit-level=high in $label..."
+                    npm audit --audit-level=high
+                    if ($LASTEXITCODE -ne 0) { Fail "Dependency security audit failed in $label." }
+                    Pass "Dependency security audit passed ($label)"
+                }
+            } finally {
+                Pop-Location
+            }
         }
     } else {
         Info "No package.json yet; skipping Node.js checks."
@@ -125,16 +134,31 @@ try {
         Info "No Python project files yet; skipping Python checks."
     }
 
-    # 4. Docker validation
-    if (Test-Path "Dockerfile") {
-        if (Get-Command docker -ErrorAction SilentlyContinue) {
-            Info "Validating Dockerfile build..."
-            docker build -t arzi-bol-gateway-check .
-            if ($LASTEXITCODE -ne 0) { Fail "Docker validation failed." }
-            Pass "Docker validation passed"
-        } else {
-            Info "Docker CLI not installed; skipping Docker check."
+    # 4. Docker & Compose validation
+    if (Get-Command docker -ErrorAction SilentlyContinue) {
+        if (Test-Path "docker-compose.yml") {
+            Info "Validating docker compose config..."
+            docker compose config -q
+            if ($LASTEXITCODE -ne 0) { Fail "docker compose config validation failed." }
+            Pass "docker compose config passed"
         }
+        if (Test-Path "Dockerfile") {
+            $prevEap = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            docker info 2>$null | Out-Null
+            $dockerRunning = ($LASTEXITCODE -eq 0)
+            $ErrorActionPreference = $prevEap
+            if ($dockerRunning) {
+                Info "Validating Dockerfile build..."
+                docker build -t arzi-bol-gateway-check .
+                if ($LASTEXITCODE -ne 0) { Fail "Docker validation failed." }
+                Pass "Docker validation passed"
+            } else {
+                Info "Docker daemon not running; skipping Dockerfile build check."
+            }
+        }
+    } else {
+        Info "Docker CLI not installed; skipping Docker check."
     }
 
     # 5. GitHub CLI check

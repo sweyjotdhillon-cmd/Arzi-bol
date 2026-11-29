@@ -28,7 +28,7 @@ const DEFAULT_MODELS: Record<LlmProvider, string> = {
 
 const SAFE_MODEL_REGEX = /^[a-zA-Z0-9._:/-]+$/;
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
-const UPSTREAM_TIMEOUT_MS = 30_000;
+const UPSTREAM_TIMEOUT_MS = 90_000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_POST_REQUESTS = 30;
 const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
@@ -92,7 +92,7 @@ const ASSET_SECURITY_HEADERS: Record<string, string> = {
 };
 
 const SANITIZED_API_ERROR_MESSAGE =
-  'API Error: Upstream request failed. Verify your keys and model compatibility.';
+  'API execution failed. Please verify your keys and model compatibility.';
 
 class ApiHttpError extends Error {
   statusCode: number;
@@ -361,13 +361,15 @@ async function draftPetitionWithLlm(
 
   switch (llmProvider) {
     case 'OpenAI': {
-      const isReasoningModel = /^(?:openai\/)?o[13](-|$)/i.test(modelName);
+      const isReasoningModel = /^(?:openai\/)?o[134](-|$)/i.test(modelName);
       const openAiPayload = isReasoningModel
         ? {
             model: modelName,
             messages: [
-              { role: 'developer', content: LEGAL_SYSTEM_PROMPT },
-              { role: 'user', content: userPrompt },
+              {
+                role: 'user',
+                content: `${LEGAL_SYSTEM_PROMPT}\n\n${userPrompt}`,
+              },
             ],
           }
         : {
@@ -401,8 +403,12 @@ async function draftPetitionWithLlm(
       }
 
       const data = (await response.json().catch(() => null)) as {
+        error?: unknown;
         choices?: Array<{ message?: { content?: unknown } }>;
       } | null;
+      if (data?.error || !Array.isArray(data?.choices) || data.choices.length === 0) {
+        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 502);
+      }
       const content = data?.choices?.[0]?.message?.content;
       const legalPetition = typeof content === 'string' ? content.trim() : '';
       if (!legalPetition) {
@@ -425,7 +431,7 @@ async function draftPetitionWithLlm(
             },
             body: JSON.stringify({
               model: modelName,
-              max_tokens: 2048,
+              max_tokens: 8192,
               temperature: 0.2,
               system: LEGAL_SYSTEM_PROMPT,
               messages: [{ role: 'user', content: userPrompt }],
@@ -490,8 +496,12 @@ async function draftPetitionWithLlm(
       }
 
       const data = (await response.json().catch(() => null)) as {
+        error?: unknown;
         choices?: Array<{ message?: { content?: unknown } }>;
       } | null;
+      if (data?.error || !Array.isArray(data?.choices) || data.choices.length === 0) {
+        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 502);
+      }
       const content = data?.choices?.[0]?.message?.content;
       const legalPetition = typeof content === 'string' ? content.trim() : '';
       if (!legalPetition) {
@@ -539,12 +549,13 @@ async function draftPetitionWithLlm(
 
       const data = (await response.json().catch(() => null)) as {
         candidates?: Array<{
-          content?: { parts?: Array<{ text?: unknown }> };
+          content?: { parts?: Array<{ text?: unknown; thought?: unknown }> };
         }>;
       } | null;
       const parts = data?.candidates?.[0]?.content?.parts;
       const legalPetition = Array.isArray(parts)
         ? parts
+            .filter((part) => part?.thought !== true)
             .map((part) => (typeof part?.text === 'string' ? part.text : ''))
             .join('')
             .trim()
@@ -837,6 +848,13 @@ export default {
       }
 
       return jsonResponse({ error: 'Not Found' }, 404, corsHeaders);
+    }
+
+    if (!env.ASSETS || typeof env.ASSETS.fetch !== 'function') {
+      return new Response('Service Unavailable', {
+        status: 503,
+        headers: ASSET_SECURITY_HEADERS,
+      });
     }
 
     const assetResponse = await env.ASSETS.fetch(request);

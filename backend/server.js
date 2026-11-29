@@ -205,67 +205,36 @@ function sanitizeErrorDetail(rawMessage, secretsToRedact = []) {
   return cleaned.slice(0, 220);
 }
 
-function buildProviderApiError(err, providerKey, secretsToRedact = []) {
-  const providerLabel = PROVIDER_LABELS[providerKey] || 'LLM';
+const SANITIZED_API_ERROR_MESSAGE = 'API execution failed';
+const UPSTREAM_TIMEOUT_MS = 90000;
 
+function buildProviderApiError(err, _providerKey, _secretsToRedact = []) {
   if (err?.code === 'ECONNABORTED' || err?.message?.toLowerCase().includes('timeout')) {
-    const timeoutErr = new Error(
-      `${providerLabel} API Error: Request timed out. Please try again.`
-    );
+    const timeoutErr = new Error(SANITIZED_API_ERROR_MESSAGE);
     timeoutErr.statusCode = 504;
     return timeoutErr;
   }
 
   if (axios.isAxiosError(err) && err.response) {
     const status = err.response.status;
-    const data = err.response.data;
-    const rawDetail =
-      (typeof data?.error?.message === 'string' && data.error.message) ||
-      (typeof data?.error === 'string' && data.error) ||
-      (typeof data?.message === 'string' && data.message) ||
-      (typeof data?.detail === 'string' && data.detail) ||
-      '';
-    const detail = sanitizeErrorDetail(rawDetail, secretsToRedact);
-    const lowerDetail = detail.toLowerCase();
-
-    let reason = 'Upstream request failed';
-    if (status === 401 || status === 403) {
-      reason = 'Invalid or Unauthorized API Key';
-    } else if (
-      status === 404 ||
-      lowerDetail.includes('does not exist') ||
-      lowerDetail.includes('not found') ||
-      lowerDetail.includes('invalid model') ||
-      lowerDetail.includes('unknown model')
-    ) {
-      reason = 'Invalid Model Name or Endpoint Not Found';
-    } else if (status === 429) {
-      reason = 'Rate limit or quota exceeded';
-    } else if (status === 400) {
-      if (lowerDetail.includes('model')) {
-        reason = 'Invalid Model Name';
-      } else if (lowerDetail.includes('api key') || lowerDetail.includes('api_key')) {
-        reason = 'Invalid API Key';
-      } else {
-        reason = 'Bad Request';
-      }
-    }
-
     const mappedStatus = [400, 401, 403, 404, 429].includes(status) ? status : 502;
-    const apiErr = new Error(`${providerLabel} API Error: ${reason}`);
+    const apiErr = new Error(SANITIZED_API_ERROR_MESSAGE);
     apiErr.statusCode = mappedStatus;
     return apiErr;
   }
 
   if (axios.isAxiosError(err) && err.request) {
-    const netErr = new Error(
-      `${providerLabel} API Error: Unable to reach upstream service.`
-    );
+    const netErr = new Error(SANITIZED_API_ERROR_MESSAGE);
     netErr.statusCode = 502;
     return netErr;
   }
 
-  return err;
+  const genericErr = new Error(SANITIZED_API_ERROR_MESSAGE);
+  genericErr.statusCode =
+    Number.isInteger(err?.statusCode) && err.statusCode >= 400 && err.statusCode < 600
+      ? err.statusCode
+      : 502;
+  return genericErr;
 }
 
 async function transcribeWithSarvam(audioBuffer, originalName, mimeType, sarvamKey) {
@@ -287,7 +256,7 @@ async function transcribeWithSarvam(audioBuffer, originalName, mimeType, sarvamK
           ...form.getHeaders(),
           'api-subscription-key': sarvamKey,
         },
-        timeout: 30000,
+        timeout: UPSTREAM_TIMEOUT_MS,
       }
     );
   } catch (err) {
@@ -325,13 +294,12 @@ async function draftPetitionWithLlm(
   try {
     switch (llmProvider) {
       case 'openai': {
-        const isReasoningModel = /^(?:openai\/)?o[13](-|$)/i.test(modelName);
+        const isReasoningModel = /^(?:openai\/)?o[134](-|$)/i.test(modelName);
         const openAiPayload = isReasoningModel
           ? {
               model: modelName,
               messages: [
-                { role: 'developer', content: LEGAL_SYSTEM_PROMPT },
-                { role: 'user', content: userPrompt },
+                { role: 'user', content: `${LEGAL_SYSTEM_PROMPT}\n\n${userPrompt}` },
               ],
             }
           : {
@@ -351,10 +319,19 @@ async function draftPetitionWithLlm(
               'Content-Type': 'application/json',
               Authorization: `Bearer ${llmApiKey}`,
             },
-            timeout: 30000,
+            timeout: UPSTREAM_TIMEOUT_MS,
           }
         );
 
+        if (
+          response.data?.error ||
+          !Array.isArray(response.data?.choices) ||
+          response.data.choices.length === 0
+        ) {
+          const emptyErr = new Error(SANITIZED_API_ERROR_MESSAGE);
+          emptyErr.statusCode = 502;
+          throw emptyErr;
+        }
         const content = response.data?.choices?.[0]?.message?.content;
         const legalPetition = typeof content === 'string' ? content.trim() : '';
         if (!legalPetition) {
@@ -381,10 +358,19 @@ async function draftPetitionWithLlm(
               'Content-Type': 'application/json',
               Authorization: `Bearer ${llmApiKey}`,
             },
-            timeout: 30000,
+            timeout: UPSTREAM_TIMEOUT_MS,
           }
         );
 
+        if (
+          response.data?.error ||
+          !Array.isArray(response.data?.choices) ||
+          response.data.choices.length === 0
+        ) {
+          const emptyErr = new Error(SANITIZED_API_ERROR_MESSAGE);
+          emptyErr.statusCode = 502;
+          throw emptyErr;
+        }
         const content = response.data?.choices?.[0]?.message?.content;
         const legalPetition = typeof content === 'string' ? content.trim() : '';
         if (!legalPetition) {
@@ -400,7 +386,7 @@ async function draftPetitionWithLlm(
           'https://api.anthropic.com/v1/messages',
           {
             model: modelName,
-            max_tokens: 2048,
+            max_tokens: 8192,
             temperature: 0.2,
             system: LEGAL_SYSTEM_PROMPT,
             messages: [{ role: 'user', content: userPrompt }],
@@ -411,7 +397,7 @@ async function draftPetitionWithLlm(
               'x-api-key': llmApiKey,
               'anthropic-version': '2023-06-01',
             },
-            timeout: 30000,
+            timeout: UPSTREAM_TIMEOUT_MS,
           }
         );
 
@@ -462,13 +448,14 @@ async function draftPetitionWithLlm(
               'Content-Type': 'application/json',
               'x-goog-api-key': llmApiKey,
             },
-            timeout: 30000,
+            timeout: UPSTREAM_TIMEOUT_MS,
           }
         );
 
         const parts = response.data?.candidates?.[0]?.content?.parts;
         const legalPetition = Array.isArray(parts)
           ? parts
+              .filter((part) => part?.thought !== true)
               .map((part) => (typeof part?.text === 'string' ? part.text : ''))
               .join('')
               .trim()

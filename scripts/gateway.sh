@@ -46,51 +46,59 @@ else
   info "Not a git repository; skipping git checks."
 fi
 
-# 4. Node.js / Frontend / TypeScript checks (when package.json exists)
-if [ -f "package.json" ]; then
+# 4. Node.js / Frontend / Backend / TypeScript checks
+check_node_dir() {
+  local dir="$1"
+  local label="$2"
+  [ -f "$dir/package.json" ] || return 0
   command -v node >/dev/null 2>&1 || fail "Node.js is required when package.json is present."
   command -v npm >/dev/null 2>&1 || fail "npm is required when package.json is present."
 
-  has_script() {
-    node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts['$1'] ? 0 : 1)"
-  }
+  (
+    cd "$dir"
+    has_script() {
+      node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts['$1'] ? 0 : 1)"
+    }
 
-  if has_script lint; then
-    info "Running npm run lint..."
-    npm run lint
-    pass "Lint passed"
-  fi
+    if has_script lint; then
+      info "Running npm run lint in $label..."
+      npm run lint
+      pass "Lint passed ($label)"
+    fi
 
-  if has_script typecheck; then
-    info "Running npm run typecheck..."
-    npm run typecheck
-    pass "Typecheck passed"
-  elif [ -f "tsconfig.json" ]; then
-    info "Running npx tsc --noEmit..."
-    npx tsc --noEmit
-    pass "TypeScript check passed"
-  fi
+    if has_script typecheck; then
+      info "Running npm run typecheck in $label..."
+      npm run typecheck
+      pass "Typecheck passed ($label)"
+    elif [ -f "tsconfig.json" ]; then
+      info "Running npx tsc --noEmit in $label..."
+      npx tsc --noEmit
+      pass "TypeScript check passed ($label)"
+    fi
 
-  if has_script test; then
-    info "Running npm test..."
-    npm test
-    pass "Tests passed"
-  fi
+    if has_script test; then
+      info "Running npm test in $label..."
+      npm test
+      pass "Tests passed ($label)"
+    fi
 
-  if has_script build; then
-    info "Running npm run build..."
-    npm run build
-    pass "Build passed"
-  fi
+    if has_script build; then
+      info "Running npm run build in $label..."
+      npm run build
+      pass "Build passed ($label)"
+    fi
 
-  if [ -f "package-lock.json" ]; then
-    info "Running npm audit --audit-level=high..."
-    npm audit --audit-level=high
-    pass "Dependency security audit passed"
-  fi
-else
-  info "No package.json yet; skipping Node.js checks."
-fi
+    if [ -f "package-lock.json" ]; then
+      info "Running npm audit --audit-level=high in $label..."
+      npm audit --audit-level=high
+      pass "Dependency security audit passed ($label)"
+    fi
+  )
+}
+
+check_node_dir "." "root"
+check_node_dir "frontend" "frontend"
+check_node_dir "backend" "backend"
 
 # 5. Python checks (when pyproject.toml or requirements.txt exists)
 if [ -f "pyproject.toml" ] || [ -f "requirements.txt" ]; then
@@ -108,15 +116,24 @@ else
   info "No Python project files yet; skipping Python checks."
 fi
 
-# 6. Docker validation (when Dockerfile exists)
-if [ -f "Dockerfile" ]; then
-  if command -v docker >/dev/null 2>&1; then
-    info "Validating Dockerfile build..."
-    docker build --check . 2>/dev/null || docker build -t arzi-bol-gateway-check .
-    pass "Docker validation passed"
-  else
-    info "Docker CLI not installed; skipping Docker check."
+# 6. Docker & Compose validation
+if command -v docker >/dev/null 2>&1; then
+  if [ -f "docker-compose.yml" ]; then
+    info "Validating docker compose config..."
+    docker compose config -q
+    pass "docker compose config passed"
   fi
+  if [ -f "Dockerfile" ]; then
+    if docker info >/dev/null 2>&1; then
+      info "Validating Dockerfile build..."
+      docker build --check . 2>/dev/null || docker build -t arzi-bol-gateway-check .
+      pass "Docker validation passed"
+    else
+      info "Docker daemon not running; skipping Dockerfile build check."
+    fi
+  fi
+else
+  info "Docker CLI not installed; skipping Docker check."
 fi
 
 # 7. GitHub CLI check (local interactive environments)

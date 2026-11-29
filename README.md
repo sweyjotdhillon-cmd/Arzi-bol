@@ -50,6 +50,25 @@ docker compose up --build
 
 Then open **`http://localhost:5173`** in your browser. Without API keys in `.env` or Settings, the app runs in **Local Demo Mode**; you can also configure your own Sarvam AI and LLM provider keys (Gemini, OpenAI, Anthropic, or OpenRouter) directly in the UI Settings modal.
 
+### Environment Variables (`.env`)
+
+Copy `.env.example` to `.env` and populate any provider keys you wish to use as server-side defaults (if omitted, users can still supply keys per-session via the UI Settings modal):
+
+```env
+# Speech-to-Text
+SARVAM_API_KEY=your_key_here
+
+# Multi-LLM Providers (configure one or more)
+GEMINI_API_KEY=your_gemini_key_here
+OPENAI_API_KEY=your_openai_key_here
+ANTHROPIC_API_KEY=your_anthropic_key_here
+OPENROUTER_API_KEY=your_openrouter_key_here
+
+# CORS & Routing
+ALLOWED_ORIGIN=http://localhost:5173,http://127.0.0.1:5173
+VITE_API_URL=/api
+```
+
 ### Quick Start without Docker
 
 ```bash

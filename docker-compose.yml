@@ -16,7 +16,7 @@ services:
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-http://localhost:5173,http://127.0.0.1:5173}
     networks:
-      - arzibol_net
+      - arzibol-net
     restart: unless-stopped
 
   frontend:
@@ -34,9 +34,9 @@ services:
     depends_on:
       - worker
     networks:
-      - arzibol_net
+      - arzibol-net
     restart: unless-stopped
 
 networks:
-  arzibol_net:
+  arzibol-net:
     driver: bridge

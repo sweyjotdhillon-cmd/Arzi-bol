@@ -132,7 +132,6 @@ export function SettingsModal({ isOpen, onClose, onSaved }: SettingsModalProps) 
   const [savedFeedback, setSavedFeedback] = useState(false);
   const closeTimeoutRef = useRef<number | null>(null);
   const customModelInputRef = useRef<HTMLInputElement | null>(null);
-  const previousProviderRef = useRef<LlmProvider | null>(null);
 
   useEffect(() => {
     return () => {
@@ -150,7 +149,6 @@ export function SettingsModal({ isOpen, onClose, onSaved }: SettingsModalProps) 
     }
 
     const stored = loadStoredApiKeys();
-    previousProviderRef.current = stored.llmProvider;
     setSarvamApiKey(stored.sarvamApiKey);
     setLlmProvider(stored.llmProvider);
     setLlmApiKey(stored.llmApiKey);
@@ -170,25 +168,6 @@ export function SettingsModal({ isOpen, onClose, onSaved }: SettingsModalProps) 
     setModelError(null);
     setSavedFeedback(false);
   }, [isOpen]);
-
-  // Listener: when selectedProvider changes, forcefully reset model dropdown
-  // to the first default model of the new provider and wipe customModelText
-  useEffect(() => {
-    if (!isOpen) return;
-    if (previousProviderRef.current === null) {
-      previousProviderRef.current = llmProvider;
-      return;
-    }
-    if (previousProviderRef.current !== llmProvider) {
-      previousProviderRef.current = llmProvider;
-      const defaultModels = getModelsForProvider(llmProvider);
-      setSelectedModelOption(defaultModels[0]);
-      setCustomModelText('');
-      setLlmApiKey('');
-      setModelError(null);
-      setSavedFeedback(false);
-    }
-  }, [isOpen, llmProvider]);
 
   useEffect(() => {
     if (!isOpen) return;

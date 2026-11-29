@@ -41,6 +41,24 @@ const SAFE_MODEL_REGEX = /^[a-zA-Z0-9._:/-]+$/;
 
 const envSarvamKey = (process.env.SARVAM_API_KEY || '').trim();
 const envGeminiKey = (process.env.GEMINI_API_KEY || '').trim();
+const envOpenAiKey = (process.env.OPENAI_API_KEY || '').trim();
+const envAnthropicKey = (process.env.ANTHROPIC_API_KEY || '').trim();
+const envOpenRouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
+
+function resolveEnvLlmKey(provider) {
+  switch (provider) {
+    case 'gemini':
+      return envGeminiKey;
+    case 'openai':
+      return envOpenAiKey;
+    case 'anthropic':
+      return envAnthropicKey;
+    case 'openrouter':
+      return envOpenRouterKey;
+    default:
+      return '';
+  }
+}
 
 function isValidKey(value) {
   if (typeof value !== 'string') return false;
@@ -525,9 +543,7 @@ app.post(
           : '';
     const llmApiKey = isValidKey(requestLlmKey)
       ? requestLlmKey
-      : llmProvider === 'gemini'
-        ? envGeminiKey
-        : '';
+      : resolveEnvLlmKey(llmProvider);
     const llmModel = resolveLlmModel(
       req.body?.llmModel ?? req.body?.geminiModel,
       llmProvider
@@ -612,9 +628,7 @@ app.post('/api/process-text', rateLimitApi, async (req, res) => {
           : '';
     const llmApiKey = isValidKey(requestLlmKey)
       ? requestLlmKey
-      : llmProvider === 'gemini'
-        ? envGeminiKey
-        : '';
+      : resolveEnvLlmKey(llmProvider);
     const llmModel = resolveLlmModel(
       req.body?.llmModel ?? req.body?.geminiModel,
       llmProvider

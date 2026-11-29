@@ -201,9 +201,16 @@ function checkPostRateLimit(
 }
 
 function isLanHostname(hostname: string): boolean {
-  const lanMatch = /^192\.168\.(\d{1,3})\.(\d{1,3})$/.exec(hostname);
-  if (!lanMatch) return false;
-  return Number(lanMatch[1]) <= 255 && Number(lanMatch[2]) <= 255;
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(hostname);
+  if (!ipv4Match) return false;
+  const octets = ipv4Match.slice(1).map(Number);
+  if (octets.some((octet) => octet > 255)) return false;
+  const [a, b] = octets;
+  return (
+    a === 10 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168)
+  );
 }
 
 function isLocalOrLanOrigin(origin: string): boolean {
@@ -311,6 +318,27 @@ async function fetchWithTimeout(
     throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
   } finally {
     clearTimeout(timer);
+  }
+}
+
+async function isValidWavBlob(blob: Blob): Promise<boolean> {
+  if (blob.size < 44) return false;
+  try {
+    const header = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+    if (header.length < 12) return false;
+    // 'RIFF' at offset 0..3 and 'WAVE' at offset 8..11
+    return (
+      header[0] === 0x52 &&
+      header[1] === 0x49 &&
+      header[2] === 0x46 &&
+      header[3] === 0x46 &&
+      header[8] === 0x57 &&
+      header[9] === 0x41 &&
+      header[10] === 0x56 &&
+      header[11] === 0x45
+    );
+  } catch {
+    return false;
   }
 }
 
@@ -640,6 +668,14 @@ async function handleProcessAudio(
     ) {
       return jsonResponse(
         { error: 'Only audio files are supported.' },
+        400,
+        corsHeaders
+      );
+    }
+
+    if (!(await isValidWavBlob(audioFile))) {
+      return jsonResponse(
+        { error: 'Invalid audio format. Expected a valid 16-bit PCM WAV file.' },
         400,
         corsHeaders
       );

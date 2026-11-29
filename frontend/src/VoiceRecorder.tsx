@@ -462,43 +462,54 @@ export function VoiceRecorder({
         const chunks = mediaChunksRef.current;
         mediaChunksRef.current = [];
         const ctx = audioContextRef.current;
-        teardownAudioGraph(true);
-
-        if (!wasRecording || !isMountedRef.current) {
-          return;
-        }
-        setSecondsRemaining(MAX_RECORDING_SECONDS);
-
-        if (chunks.length === 0 || !ctx) {
-          const msg =
-            'No audio was captured. Please speak into your microphone and try again.';
-          setRecorderState('error');
-          setErrorMessage(msg);
-          return;
-        }
+        teardownAudioGraph(false);
 
         try {
-          const rawBlob = new Blob(chunks, {
-            type: activeRecorder.mimeType || 'audio/webm',
-          });
-          const decoded = await ctx.decodeAudioData(await rawBlob.arrayBuffer());
-          const channelData = new Float32Array(decoded.getChannelData(0));
-          const wavData = encodeWav([[channelData]], decoded.sampleRate);
-          if (wavData.byteLength > MAX_AUDIO_BYTES) {
+          if (!wasRecording || !isMountedRef.current) {
+            return;
+          }
+          setSecondsRemaining(MAX_RECORDING_SECONDS);
+
+          if (chunks.length === 0 || !ctx) {
             const msg =
-              'Recorded audio exceeds the 10MB upload limit. Please record a shorter statement.';
+              'No audio was captured. Please speak into your microphone and try again.';
             setRecorderState('error');
             setErrorMessage(msg);
             return;
           }
-          const wavBlob = new Blob([wavData], { type: 'audio/wav' });
-          setRecordedBlob(wavBlob);
-          setRecorderState('idle');
-        } catch {
-          setRecorderState('error');
-          setErrorMessage(
-            'Unable to encode recorded audio to WAV. Please try again.'
-          );
+
+          try {
+            const rawBlob = new Blob(chunks, {
+              type: activeRecorder.mimeType || 'audio/webm',
+            });
+            const decoded = await ctx.decodeAudioData(await rawBlob.arrayBuffer());
+            const channelData = new Float32Array(decoded.getChannelData(0));
+            const wavData = encodeWav([[channelData]], decoded.sampleRate);
+            if (wavData.byteLength > MAX_AUDIO_BYTES) {
+              const msg =
+                'Recorded audio exceeds the 10MB upload limit. Please record a shorter statement.';
+              setRecorderState('error');
+              setErrorMessage(msg);
+              return;
+            }
+            const wavBlob = new Blob([wavData], { type: 'audio/wav' });
+            setRecordedBlob(wavBlob);
+            setRecorderState('idle');
+          } catch {
+            setRecorderState('error');
+            setErrorMessage(
+              'Unable to encode recorded audio to WAV. Please try again.'
+            );
+          }
+        } finally {
+          if (ctx) {
+            audioContextRef.current = null;
+            if (ctx.state !== 'closed') {
+              ctx.close().catch(() => {
+                // Ignore AudioContext close errors
+              });
+            }
+          }
         }
       };
       activeRecorder.stop();
@@ -630,13 +641,23 @@ export function VoiceRecorder({
         if (
           errorName === 'NotAllowedError' ||
           errorName === 'PermissionDeniedError' ||
-          errorName === 'NotFoundError' ||
-          errorName === 'DevicesNotFoundError' ||
           errorName === 'SecurityError'
         ) {
           showError(DENIED_ERROR_MESSAGE);
           setRecorderState('denied');
           setErrorMessage(DENIED_ERROR_MESSAGE);
+          return;
+        }
+
+        if (
+          errorName === 'NotFoundError' ||
+          errorName === 'DevicesNotFoundError'
+        ) {
+          const notFoundMsg =
+            'No microphone detected. Please connect a microphone or choose an example below.';
+          showError(notFoundMsg);
+          setRecorderState('error');
+          setErrorMessage(notFoundMsg);
           return;
         }
 
@@ -808,7 +829,7 @@ export function VoiceRecorder({
     let audioContext: AudioContext;
     try {
       audioContext = new AudioContextCtor();
-      await ensureAudioContextRunning(audioContext);
+      await audioContext.resume();
       audioContextRef.current = audioContext;
     } catch {
       teardownAudioGraph();

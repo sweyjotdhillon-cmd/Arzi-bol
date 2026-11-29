@@ -25,6 +25,7 @@ services:
       - /app/node_modules
     environment:
       - VITE_API_URL=/api
+      - API_PROXY_TARGET=http://worker:8788
     depends_on:
       - worker
     networks:

@@ -829,10 +829,27 @@ export function VoiceRecorder({
     let audioContext: AudioContext;
     try {
       audioContext = new AudioContextCtor();
-      await audioContext.resume();
+      await ensureAudioContextRunning(audioContext);
       audioContextRef.current = audioContext;
-    } catch {
+    } catch (err: unknown) {
       teardownAudioGraph();
+      const errorName =
+        err &&
+        typeof err === 'object' &&
+        'name' in err &&
+        typeof (err as { name: unknown }).name === 'string'
+          ? (err as { name: string }).name
+          : '';
+      if (
+        errorName === 'NotAllowedError' ||
+        errorName === 'PermissionDeniedError' ||
+        errorName === 'SecurityError'
+      ) {
+        showError(DENIED_ERROR_MESSAGE);
+        setRecorderState('denied');
+        setErrorMessage(DENIED_ERROR_MESSAGE);
+        return;
+      }
       setRecorderState('unsupported');
       setErrorMessage(
         'Could not initialize audio recorder on this browser. Please try an example below.'

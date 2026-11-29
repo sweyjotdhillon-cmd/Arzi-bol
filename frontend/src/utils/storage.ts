@@ -34,6 +34,7 @@ let inMemorySettingsFallback: StoredApiSettings = {
   llmApiKey: '',
   llmModel: DEFAULT_MODEL_BY_PROVIDER[DEFAULT_LLM_PROVIDER],
 };
+let useInMemoryFallback = false;
 
 export function saveStoredApiSettings(settings: StoredApiSettings): boolean {
   inMemorySettingsFallback = { ...settings };
@@ -61,8 +62,10 @@ export function saveStoredApiSettings(settings: StoredApiSettings): boolean {
 
     window.localStorage.removeItem(API_STORAGE_KEYS.gemini);
     window.localStorage.removeItem(API_STORAGE_KEYS.geminiModel);
+    useInMemoryFallback = false;
     return true;
   } catch {
+    useInMemoryFallback = true;
     return false;
   }
 }
@@ -84,6 +87,9 @@ export function normalizeLlmProvider(raw: string | null | undefined): LlmProvide
  * Loads user-provided API keys and LLM provider/model preferences strictly from browser localStorage.
  */
 export function loadStoredApiSettings(): StoredApiSettings {
+  if (useInMemoryFallback) {
+    return { ...inMemorySettingsFallback };
+  }
   try {
     const sarvamKey =
       window.localStorage.getItem(API_STORAGE_KEYS.sarvam)?.trim() ?? '';

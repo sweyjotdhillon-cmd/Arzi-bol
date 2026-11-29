@@ -200,6 +200,29 @@ function checkPostRateLimit(
   return { allowed: true };
 }
 
+function isLanHostname(hostname: string): boolean {
+  const lanMatch = /^192\.168\.(\d{1,3})\.(\d{1,3})$/.exec(hostname);
+  if (!lanMatch) return false;
+  return Number(lanMatch[1]) <= 255 && Number(lanMatch[2]) <= 255;
+}
+
+function isLocalOrLanOrigin(origin: string): boolean {
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return false;
+    }
+    const host = parsed.hostname;
+    return (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      isLanHostname(host)
+    );
+  } catch {
+    return false;
+  }
+}
+
 function validateCors(
   request: Request,
   env: Env
@@ -210,7 +233,8 @@ function validateCors(
   const isLocalHost =
     url.hostname === 'localhost' ||
     url.hostname === '127.0.0.1' ||
-    url.hostname === 'worker';
+    url.hostname === 'worker' ||
+    isLanHostname(url.hostname);
 
   if (requestOrigin) {
     let isAllowed = requestOrigin === url.origin;
@@ -222,15 +246,9 @@ function validateCors(
           .filter((o) => o.length > 0 && o !== '*')
       );
       isAllowed = allowedSet.has(requestOrigin);
-    } else if (!isAllowed && isLocalHost) {
-      const localDevOrigins = new Set([
-        url.origin,
-        'http://localhost:5173',
-        'http://127.0.0.1:5173',
-        'http://localhost:8788',
-        'http://127.0.0.1:8788',
-      ]);
-      isAllowed = localDevOrigins.has(requestOrigin);
+    }
+    if (!isAllowed && isLocalHost) {
+      isAllowed = isLocalOrLanOrigin(requestOrigin);
     }
 
     if (!isAllowed) {

@@ -23,9 +23,9 @@ const PROVIDER_MAP: Record<string, LlmProvider> = {
 };
 
 const DEFAULT_MODELS: Record<LlmProvider, string> = {
-  Gemini: 'gemini-1.5-pro',
+  Gemini: 'gemini-2.5-flash',
   OpenAI: 'gpt-4o',
-  Anthropic: 'claude-3-5-sonnet-20241022',
+  Anthropic: 'claude-3-5-sonnet-latest',
   OpenRouter: 'google/gemini-flash-1.5',
 };
 
@@ -87,7 +87,7 @@ const SECURITY_HEADERS: Record<string, string> = {
 
 const ASSET_SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
@@ -522,6 +522,26 @@ async function draftPetitionWithLlm(
     }
 
     case 'OpenRouter': {
+      const isReasoningModel = /^(?:openai\/)?o[134](-|$)/i.test(modelName);
+      const openRouterPayload = isReasoningModel
+        ? {
+            model: modelName,
+            messages: [
+              {
+                role: 'user',
+                content: `${LEGAL_SYSTEM_PROMPT}\n\n${userPrompt}`,
+              },
+            ],
+          }
+        : {
+            model: modelName,
+            temperature: 0.2,
+            messages: [
+              { role: 'system', content: LEGAL_SYSTEM_PROMPT },
+              { role: 'user', content: userPrompt },
+            ],
+          };
+
       let response: Response;
       try {
         response = await fetchWithTimeout(
@@ -532,14 +552,7 @@ async function draftPetitionWithLlm(
               'Content-Type': 'application/json',
               Authorization: `Bearer ${llmApiKey}`,
             },
-            body: JSON.stringify({
-              model: modelName,
-              temperature: 0.2,
-              messages: [
-                { role: 'system', content: LEGAL_SYSTEM_PROMPT },
-                { role: 'user', content: userPrompt },
-              ],
-            }),
+            body: JSON.stringify(openRouterPayload),
           }
         );
       } catch {
@@ -879,7 +892,8 @@ export default {
           {
             status: 'ok',
             service: 'arzi-bol-worker',
-            mode: hasEnvSarvamKey ? 'live' : 'local-demo',
+            mode: hasEnvSarvamKey ? 'live' : 'byok',
+            hasServerKeys: hasEnvSarvamKey,
           },
           200,
           corsHeaders

@@ -31,7 +31,7 @@ export interface VoiceRecorderProps {
   isProcessingExternal?: boolean;
 }
 
-const MAX_RECORDING_SECONDS = 60;
+const MAX_RECORDING_SECONDS = 29;
 const API_PROCESS_AUDIO_PATH = '/api/process-audio';
 const TARGET_SAMPLE_RATE = 16000;
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
@@ -106,6 +106,9 @@ function downsampleTo16kHz(
   samples: Float32Array,
   sourceSampleRate: number
 ): Float32Array {
+  if (samples.length === 0) {
+    return samples;
+  }
   if (
     !Number.isFinite(sourceSampleRate) ||
     sourceSampleRate <= 0 ||
@@ -451,7 +454,7 @@ export function VoiceRecorder({
     [clearError, showError]
   );
 
-  const stopRecording = useCallback(() => {
+  const stopRecording = useCallback((autoSubmit = false) => {
     clearTimer();
     const wasRecording = isRecordingRef.current;
     const activeRecorder = mediaRecorderRef.current;
@@ -483,6 +486,13 @@ export function VoiceRecorder({
               type: activeRecorder.mimeType || 'audio/webm',
             });
             const decoded = await ctx.decodeAudioData(await rawBlob.arrayBuffer());
+            if (decoded.numberOfChannels === 0 || decoded.length === 0) {
+              const msg =
+                'No audio was captured. Please speak into your microphone and try again.';
+              setRecorderState('error');
+              setErrorMessage(msg);
+              return;
+            }
             const channelData = new Float32Array(decoded.getChannelData(0));
             const wavData = encodeWav([[channelData]], decoded.sampleRate);
             if (wavData.byteLength > MAX_AUDIO_BYTES) {
@@ -493,8 +503,12 @@ export function VoiceRecorder({
               return;
             }
             const wavBlob = new Blob([wavData], { type: 'audio/wav' });
-            setRecordedBlob(wavBlob);
-            setRecorderState('idle');
+            if (autoSubmit) {
+              void submitRecording(wavBlob);
+            } else {
+              setRecordedBlob(wavBlob);
+              setRecorderState('idle');
+            }
           } catch {
             setRecorderState('error');
             setErrorMessage(
@@ -549,9 +563,13 @@ export function VoiceRecorder({
       return;
     }
     const wavBlob = new Blob([wavData], { type: 'audio/wav' });
-    setRecordedBlob(wavBlob);
-    setRecorderState('idle');
-  }, [clearTimer, teardownAudioGraph]);
+    if (autoSubmit) {
+      void submitRecording(wavBlob);
+    } else {
+      setRecordedBlob(wavBlob);
+      setRecorderState('idle');
+    }
+  }, [clearTimer, submitRecording, teardownAudioGraph]);
 
   // Monitor browser permission state when supported (defensive for Safari/Firefox)
   useEffect(() => {
@@ -774,7 +792,7 @@ export function VoiceRecorder({
         setSecondsRemaining(remaining);
 
         if (remaining <= 0) {
-          stopRecording();
+          stopRecording(true);
         }
       }, 250);
     },
@@ -1049,14 +1067,14 @@ export function VoiceRecorder({
           </p>
           <p className="mt-1 text-xs text-slate-600 sm:text-sm">
             {isRecording
-              ? `Auto-stops in ${formatCountdown(secondsRemaining)} (60s max)`
+              ? `Auto-stops & submits in ${formatCountdown(secondsRemaining)} (29s max)`
               : isProcessing
                 ? 'Connecting to speech-to-text and BNS legal drafting engine'
                 : recordedBlob
                   ? 'Review your choice below to draft the FIR petition or re-record'
                   : disabled
                     ? 'Click "Review & Accept Terms" below or try an example chip'
-                    : 'Supports Hindi, Punjabi, English & regional languages (60s max)'}
+                    : 'Supports Hindi, Punjabi, English & regional languages (29s max)'}
           </p>
         </div>
       )}

@@ -79,12 +79,15 @@ export function HomePresentation({
 
   useEffect(() => {
     let cancelled = false;
+    const stored = loadStoredApiSettings();
+    const hasByokKeys = Boolean(stored.sarvamKey && stored.llmApiKey);
+
     axios
-      .get<{ mode?: BackendMode }>('/api/health', { timeout: 5000 })
+      .get<{ mode?: string; hasServerKeys?: boolean }>('/api/health', { timeout: 5000 })
       .then((res) => {
         if (cancelled) return;
-        const mode = res.data?.mode;
-        setBackendMode(mode === 'live' ? 'live' : 'local-demo');
+        const isLiveServer = res.data?.mode === 'live' || res.data?.hasServerKeys === true;
+        setBackendMode(isLiveServer || hasByokKeys || hasConfiguredKeys ? 'live' : 'local-demo');
       })
       .catch(() => {
         if (!cancelled) {
@@ -95,7 +98,7 @@ export function HomePresentation({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [hasConfiguredKeys]);
 
   useEffect(() => {
     return () => {

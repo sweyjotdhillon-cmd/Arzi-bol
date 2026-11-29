@@ -151,11 +151,8 @@ function resolveLlmModel(rawModel: unknown, provider: LlmProvider): string {
 function getClientIp(request: Request): string {
   const cfIp = request.headers.get('CF-Connecting-IP')?.trim();
   if (cfIp) return cfIp;
-  const forwarded = request.headers
-    .get('X-Forwarded-For')
-    ?.split(',')[0]
-    ?.trim();
-  return forwarded || 'unknown';
+  const host = request.headers.get('Host')?.trim();
+  return host || 'unknown';
 }
 
 function checkPostRateLimit(

@@ -6,6 +6,9 @@ export interface Env {
   ASSETS: AssetFetcher;
   SARVAM_API_KEY?: string;
   GEMINI_API_KEY?: string;
+  OPENAI_API_KEY?: string;
+  ANTHROPIC_API_KEY?: string;
+  OPENROUTER_API_KEY?: string;
   ALLOWED_ORIGIN?: string;
 }
 
@@ -634,6 +637,21 @@ function getFormString(formData: FormData, ...keys: string[]): string {
   return '';
 }
 
+function resolveEnvLlmKey(provider: LlmProvider, env: Env): string {
+  switch (provider) {
+    case 'Gemini':
+      return (env.GEMINI_API_KEY || '').trim();
+    case 'OpenAI':
+      return (env.OPENAI_API_KEY || '').trim();
+    case 'Anthropic':
+      return (env.ANTHROPIC_API_KEY || '').trim();
+    case 'OpenRouter':
+      return (env.OPENROUTER_API_KEY || '').trim();
+    default:
+      return '';
+  }
+}
+
 async function handleProcessAudio(
   request: Request,
   env: Env,
@@ -699,12 +717,9 @@ async function handleProcessAudio(
 
     const llmProvider = resolveLlmProvider(formData.get('llmProvider'));
     const requestLlmKey = getFormString(formData, 'llmApiKey', 'geminiKey');
-    const envGeminiKey = (env.GEMINI_API_KEY || '').trim();
     const llmApiKey = isValidKey(requestLlmKey)
       ? requestLlmKey
-      : llmProvider === 'Gemini'
-        ? envGeminiKey
-        : '';
+      : resolveEnvLlmKey(llmProvider, env);
 
     const llmModel = resolveLlmModel(
       getFormString(formData, 'llmModel', 'geminiModel'),
@@ -790,12 +805,9 @@ async function handleProcessText(
         : typeof body.geminiKey === 'string'
           ? body.geminiKey.trim()
           : '';
-    const envGeminiKey = (env.GEMINI_API_KEY || '').trim();
     const llmApiKey = isValidKey(requestLlmKey)
       ? requestLlmKey
-      : llmProvider === 'Gemini'
-        ? envGeminiKey
-        : '';
+      : resolveEnvLlmKey(llmProvider, env);
     const llmModel = resolveLlmModel(
       body.llmModel ?? body.geminiModel,
       llmProvider

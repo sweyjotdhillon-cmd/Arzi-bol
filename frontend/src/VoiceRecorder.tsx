@@ -33,8 +33,21 @@ export interface VoiceRecorderProps {
 
 const MAX_RECORDING_SECONDS = 60;
 const API_PROCESS_AUDIO_PATH = '/api/process-audio';
-const WAV_PROCESSOR_BUFFER_SIZE = 4096;
 const TARGET_SAMPLE_RATE = 16000;
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+const AUDIO_WORKLET_PROCESSOR_NAME = 'arzi-pcm-capture-processor';
+const AUDIO_WORKLET_CODE = `
+class ArziPcmCaptureProcessor extends AudioWorkletProcessor {
+  process(inputs) {
+    const input = inputs[0];
+    if (input && input[0] && input[0].length > 0) {
+      this.port.postMessage(new Float32Array(input[0]));
+    }
+    return true;
+  }
+}
+registerProcessor('${AUDIO_WORKLET_PROCESSOR_NAME}', ArziPcmCaptureProcessor);
+`;
 
 const DENIED_ERROR_MESSAGE =
   'Microphone blocked. Please grant permissions or disable privacy shields (e.g., Brave Shields).';
@@ -251,7 +264,9 @@ export function VoiceRecorder({
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const sourceNodeRef = useRef<MediaStreamAudioSourceNode | null>(null);
-  const processorNodeRef = useRef<ScriptProcessorNode | null>(null);
+  const workletNodeRef = useRef<AudioWorkletNode | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaChunksRef = useRef<Blob[]>([]);
   const gainNodeRef = useRef<GainNode | null>(null);
   const pcmChannelChunksRef = useRef<Float32Array[][]>([[]]);
   const sampleRateRef = useRef<number>(44100);
@@ -287,18 +302,32 @@ export function VoiceRecorder({
     }
   }, []);
 
-  const teardownAudioGraph = useCallback(() => {
+  const teardownAudioGraph = useCallback((closeContext = true) => {
     isRecordingRef.current = false;
 
-    const processor = processorNodeRef.current;
-    if (processor) {
-      processor.onaudioprocess = null;
+    const recorder = mediaRecorderRef.current;
+    if (recorder) {
+      recorder.ondataavailable = null;
+      recorder.onstop = null;
+      if (recorder.state !== 'inactive') {
+        try {
+          recorder.stop();
+        } catch {
+          // Ignore recorder stop errors
+        }
+      }
+      mediaRecorderRef.current = null;
+    }
+
+    const worklet = workletNodeRef.current;
+    if (worklet) {
+      worklet.port.onmessage = null;
       try {
-        processor.disconnect();
+        worklet.disconnect();
       } catch {
         // Ignore disconnect errors
       }
-      processorNodeRef.current = null;
+      workletNodeRef.current = null;
     }
 
     const source = sourceNodeRef.current;
@@ -321,13 +350,15 @@ export function VoiceRecorder({
       gainNodeRef.current = null;
     }
 
-    const context = audioContextRef.current;
-    if (context) {
-      audioContextRef.current = null;
-      if (context.state !== 'closed') {
-        context.close().catch(() => {
-          // Ignore AudioContext close errors
-        });
+    if (closeContext) {
+      const context = audioContextRef.current;
+      if (context) {
+        audioContextRef.current = null;
+        if (context.state !== 'closed') {
+          context.close().catch(() => {
+            // Ignore AudioContext close errors
+          });
+        }
       }
     }
 
@@ -345,6 +376,14 @@ export function VoiceRecorder({
         audioBlob.type === 'audio/wav'
           ? audioBlob
           : new Blob([audioBlob], { type: 'audio/wav' });
+      if (wavBlob.size > MAX_AUDIO_BYTES) {
+        const msg =
+          'Recorded audio exceeds the 10MB upload limit. Please record a shorter statement.';
+        showError(msg);
+        setRecorderState('error');
+        setErrorMessage(msg);
+        return;
+      }
       formData.append('file', wavBlob, 'recording.wav');
 
       const { sarvamKey, llmProvider, llmApiKey, llmModel } =
@@ -360,7 +399,7 @@ export function VoiceRecorder({
       }
 
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 60000);
+      const timeoutId = window.setTimeout(() => controller.abort(), 90000);
 
       try {
         const response = await fetch(API_PROCESS_AUDIO_PATH, {
@@ -415,7 +454,58 @@ export function VoiceRecorder({
   const stopRecording = useCallback(() => {
     clearTimer();
     const wasRecording = isRecordingRef.current;
-    teardownAudioGraph();
+    const activeRecorder = mediaRecorderRef.current;
+
+    if (activeRecorder && activeRecorder.state !== 'inactive') {
+      isRecordingRef.current = false;
+      activeRecorder.onstop = async () => {
+        const chunks = mediaChunksRef.current;
+        mediaChunksRef.current = [];
+        const ctx = audioContextRef.current;
+        teardownAudioGraph(true);
+
+        if (!wasRecording || !isMountedRef.current) {
+          return;
+        }
+        setSecondsRemaining(MAX_RECORDING_SECONDS);
+
+        if (chunks.length === 0 || !ctx) {
+          const msg =
+            'No audio was captured. Please speak into your microphone and try again.';
+          setRecorderState('error');
+          setErrorMessage(msg);
+          return;
+        }
+
+        try {
+          const rawBlob = new Blob(chunks, {
+            type: activeRecorder.mimeType || 'audio/webm',
+          });
+          const decoded = await ctx.decodeAudioData(await rawBlob.arrayBuffer());
+          const channelData = new Float32Array(decoded.getChannelData(0));
+          const wavData = encodeWav([[channelData]], decoded.sampleRate);
+          if (wavData.byteLength > MAX_AUDIO_BYTES) {
+            const msg =
+              'Recorded audio exceeds the 10MB upload limit. Please record a shorter statement.';
+            setRecorderState('error');
+            setErrorMessage(msg);
+            return;
+          }
+          const wavBlob = new Blob([wavData], { type: 'audio/wav' });
+          setRecordedBlob(wavBlob);
+          setRecorderState('idle');
+        } catch {
+          setRecorderState('error');
+          setErrorMessage(
+            'Unable to encode recorded audio to WAV. Please try again.'
+          );
+        }
+      };
+      activeRecorder.stop();
+      return;
+    }
+
+    teardownAudioGraph(true);
 
     if (!wasRecording || !isMountedRef.current) {
       return;
@@ -440,6 +530,13 @@ export function VoiceRecorder({
     }
 
     const wavData = encodeWav(capturedChannels, sampleRateRef.current);
+    if (wavData.byteLength > MAX_AUDIO_BYTES) {
+      const msg =
+        'Recorded audio exceeds the 10MB upload limit. Please record a shorter statement.';
+      setRecorderState('error');
+      setErrorMessage(msg);
+      return;
+    }
     const wavBlob = new Blob([wavData], { type: 'audio/wav' });
     setRecordedBlob(wavBlob);
     setRecorderState('idle');
@@ -574,28 +671,59 @@ export function VoiceRecorder({
         await ensureAudioContextRunning(audioContext);
 
         sampleRateRef.current = audioContext.sampleRate;
-
-        const sourceNode = audioContext.createMediaStreamSource(stream);
-        const processorNode = audioContext.createScriptProcessor(
-          WAV_PROCESSOR_BUFFER_SIZE,
-          1,
-          1
-        );
-        const silentGainNode = audioContext.createGain();
-        silentGainNode.gain.value = 0;
-
-        sourceNodeRef.current = sourceNode;
-        processorNodeRef.current = processorNode;
-        gainNodeRef.current = silentGainNode;
         pcmChannelChunksRef.current = [[]];
-        isRecordingRef.current = true;
+        mediaChunksRef.current = [];
 
-        processorNode.onaudioprocess = (event: AudioProcessingEvent) => {
-          if (!isRecordingRef.current) return;
-          const inputData = event.inputBuffer.getChannelData(0);
-          // Copy samples out of the reusable Web Audio buffer
-          pcmChannelChunksRef.current[0].push(new Float32Array(inputData));
-        };
+        if (
+          audioContext.audioWorklet &&
+          typeof AudioWorkletNode !== 'undefined'
+        ) {
+          const workletBlob = new Blob([AUDIO_WORKLET_CODE], {
+            type: 'application/javascript',
+          });
+          const workletUrl = URL.createObjectURL(workletBlob);
+          try {
+            await audioContext.audioWorklet.addModule(workletUrl);
+          } finally {
+            URL.revokeObjectURL(workletUrl);
+          }
+
+          const sourceNode = audioContext.createMediaStreamSource(stream);
+          const workletNode = new AudioWorkletNode(
+            audioContext,
+            AUDIO_WORKLET_PROCESSOR_NAME
+          );
+          const silentGainNode = audioContext.createGain();
+          silentGainNode.gain.value = 0;
+
+          sourceNodeRef.current = sourceNode;
+          workletNodeRef.current = workletNode;
+          gainNodeRef.current = silentGainNode;
+          isRecordingRef.current = true;
+
+          workletNode.port.onmessage = (event: MessageEvent<Float32Array>) => {
+            if (!isRecordingRef.current) return;
+            if (event.data instanceof Float32Array) {
+              pcmChannelChunksRef.current[0].push(new Float32Array(event.data));
+            }
+          };
+
+          sourceNode.connect(workletNode);
+          workletNode.connect(silentGainNode);
+          silentGainNode.connect(audioContext.destination);
+        } else if (typeof MediaRecorder !== 'undefined') {
+          const recorder = new MediaRecorder(stream);
+          mediaRecorderRef.current = recorder;
+          isRecordingRef.current = true;
+          recorder.ondataavailable = (event: BlobEvent) => {
+            if (event.data && event.data.size > 0) {
+              mediaChunksRef.current.push(event.data);
+            }
+          };
+          recorder.start(250);
+        } else {
+          throw new Error('Neither AudioWorkletNode nor MediaRecorder is available.');
+        }
 
         // Handle external hardware disconnect or OS audio interruption (e.g., iOS call)
         stream.getAudioTracks().forEach((track) => {
@@ -605,10 +733,6 @@ export function VoiceRecorder({
             }
           };
         });
-
-        sourceNode.connect(processorNode);
-        processorNode.connect(silentGainNode);
-        silentGainNode.connect(audioContext.destination);
       } catch {
         teardownAudioGraph();
         setRecorderState('error');

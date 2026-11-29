@@ -1,11 +1,13 @@
 services:
   worker:
     build:
-      context: ./worker
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: worker/Dockerfile
     container_name: worker
     ports:
       - "8788:8788"
+    volumes:
+      - ./frontend/dist:/app/frontend/dist
     environment:
       - SARVAM_API_KEY=${SARVAM_API_KEY:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}

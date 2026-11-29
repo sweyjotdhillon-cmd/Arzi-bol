@@ -157,7 +157,7 @@ export function HomePresentation({
           llmModel,
           ...(llmApiKey ? { llmApiKey } : {}),
         },
-        { timeout: 60000 }
+        { timeout: 90000 }
       );
       setPetitionResult(response.data);
     } catch (err: unknown) {
@@ -185,16 +185,16 @@ export function HomePresentation({
       {/* Hero & Live Voice Recorder */}
       <section
         aria-label="Arzi-Bol Guided Workspace"
-        className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-5 shadow-md shadow-slate-200/50 sm:p-8 lg:p-10"
+        className="print-petition-container relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-5 shadow-md shadow-slate-200/50 sm:p-8 lg:p-10"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-blue-50/80 blur-3xl"
+          className="no-print pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-blue-50/80 blur-3xl"
         />
 
         <div className="relative flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
           {/* Left: Bulletproof Voice Recorder */}
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50 to-slate-100/80 px-5 py-7 text-center shadow-inner sm:px-6 sm:py-8 md:w-5/12">
+          <div className="no-print flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50 to-slate-100/80 px-5 py-7 text-center shadow-inner sm:px-6 sm:py-8 md:w-5/12">
             <VoiceRecorder
               onRecordingComplete={handleRecordingComplete}
               onExampleSelect={(example) => void handleExampleSelect(example)}
@@ -337,7 +337,7 @@ export function HomePresentation({
       {/* Legal Notice Strip */}
       <section
         aria-label="Legal Disclaimer Notice"
-        className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm md:flex-row md:items-center"
+        className="no-print flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm md:flex-row md:items-center"
       >
         <div className="flex items-start gap-3">
           <ShieldAlert

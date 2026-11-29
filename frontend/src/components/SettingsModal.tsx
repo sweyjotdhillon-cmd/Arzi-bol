@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, Eye, EyeOff, KeyRound, ShieldCheck, X } from 'lucide-react';
 import { useGlobalError } from './GlobalErrorState';
 import {
-  API_STORAGE_KEYS,
   loadStoredApiSettings,
   normalizeLlmProvider,
+  saveStoredApiSettings,
   type LlmProvider,
 } from '../utils/storage';
 
@@ -184,6 +184,7 @@ export function SettingsModal({ isOpen, onClose, onSaved }: SettingsModalProps) 
       const defaultModels = getModelsForProvider(llmProvider);
       setSelectedModelOption(defaultModels[0]);
       setCustomModelText('');
+      setLlmApiKey('');
       setModelError(null);
       setSavedFeedback(false);
     }
@@ -213,8 +214,9 @@ export function SettingsModal({ isOpen, onClose, onSaved }: SettingsModalProps) 
     const nextModels = getModelsForProvider(nextProvider);
     setLlmProvider(nextProvider);
     setSelectedModelOption(nextModels[0]);
-    // Immediately clear custom model text so old custom models never bleed into a new provider
+    // Immediately clear custom model text and LLM API key so they never bleed into a new provider
     setCustomModelText('');
+    setLlmApiKey('');
     setModelError(null);
     setSavedFeedback(false);
   };
@@ -270,46 +272,35 @@ export function SettingsModal({ isOpen, onClose, onSaved }: SettingsModalProps) 
       return;
     }
 
-    try {
-      if (trimmedSarvam) {
-        window.localStorage.setItem(API_STORAGE_KEYS.sarvam, trimmedSarvam);
-      } else {
-        window.localStorage.removeItem(API_STORAGE_KEYS.sarvam);
-      }
+    const persisted = saveStoredApiSettings({
+      sarvamKey: trimmedSarvam,
+      llmProvider,
+      llmApiKey: trimmedLlmKey,
+      llmModel: resolvedModel,
+    });
 
-      window.localStorage.setItem(API_STORAGE_KEYS.llmProvider, llmProvider);
-      window.localStorage.setItem(API_STORAGE_KEYS.llmModel, resolvedModel);
+    const updated: ApiKeysConfig = {
+      sarvamApiKey: trimmedSarvam,
+      llmProvider,
+      llmApiKey: trimmedLlmKey,
+      llmModel: resolvedModel,
+    };
+    onSaved?.(updated);
 
-      if (trimmedLlmKey) {
-        window.localStorage.setItem(API_STORAGE_KEYS.llmApiKey, trimmedLlmKey);
-      } else {
-        window.localStorage.removeItem(API_STORAGE_KEYS.llmApiKey);
-      }
-
-      // Clean up legacy Gemini-only keys so provider switches don't fall back unexpectedly
-      window.localStorage.removeItem(API_STORAGE_KEYS.gemini);
-      window.localStorage.removeItem(API_STORAGE_KEYS.geminiModel);
-
-      const updated: ApiKeysConfig = {
-        sarvamApiKey: trimmedSarvam,
-        llmProvider,
-        llmApiKey: trimmedLlmKey,
-        llmModel: resolvedModel,
-      };
-      onSaved?.(updated);
-      setSavedFeedback(true);
-      if (closeTimeoutRef.current !== null) {
-        window.clearTimeout(closeTimeoutRef.current);
-      }
-      closeTimeoutRef.current = window.setTimeout(() => {
-        closeTimeoutRef.current = null;
-        onClose();
-      }, 650);
-    } catch {
+    if (!persisted) {
       showError(
-        'Unable to save API keys in browser storage. Please check your browser privacy settings.'
+        'Browser storage is restricted (e.g., Private Mode or Brave Shields). Keys are active for this session only.'
       );
     }
+
+    setSavedFeedback(true);
+    if (closeTimeoutRef.current !== null) {
+      window.clearTimeout(closeTimeoutRef.current);
+    }
+    closeTimeoutRef.current = window.setTimeout(() => {
+      closeTimeoutRef.current = null;
+      onClose();
+    }, 650);
   };
 
   return (

@@ -28,6 +28,45 @@ export interface StoredApiSettings {
   llmModel: string;
 }
 
+let inMemorySettingsFallback: StoredApiSettings = {
+  sarvamKey: '',
+  llmProvider: DEFAULT_LLM_PROVIDER,
+  llmApiKey: '',
+  llmModel: DEFAULT_MODEL_BY_PROVIDER[DEFAULT_LLM_PROVIDER],
+};
+
+export function saveStoredApiSettings(settings: StoredApiSettings): boolean {
+  inMemorySettingsFallback = { ...settings };
+  try {
+    if (settings.sarvamKey) {
+      window.localStorage.setItem(API_STORAGE_KEYS.sarvam, settings.sarvamKey);
+    } else {
+      window.localStorage.removeItem(API_STORAGE_KEYS.sarvam);
+    }
+
+    window.localStorage.setItem(
+      API_STORAGE_KEYS.llmProvider,
+      settings.llmProvider
+    );
+    window.localStorage.setItem(API_STORAGE_KEYS.llmModel, settings.llmModel);
+
+    if (settings.llmApiKey) {
+      window.localStorage.setItem(
+        API_STORAGE_KEYS.llmApiKey,
+        settings.llmApiKey
+      );
+    } else {
+      window.localStorage.removeItem(API_STORAGE_KEYS.llmApiKey);
+    }
+
+    window.localStorage.removeItem(API_STORAGE_KEYS.gemini);
+    window.localStorage.removeItem(API_STORAGE_KEYS.geminiModel);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function normalizeLlmProvider(raw: string | null | undefined): LlmProvider {
   const normalized = (raw ?? '').trim().toLowerCase();
   if (
@@ -62,11 +101,6 @@ export function loadStoredApiSettings(): StoredApiSettings {
 
     return { sarvamKey, llmProvider, llmApiKey, llmModel };
   } catch {
-    return {
-      sarvamKey: '',
-      llmProvider: DEFAULT_LLM_PROVIDER,
-      llmApiKey: '',
-      llmModel: DEFAULT_MODEL_BY_PROVIDER[DEFAULT_LLM_PROVIDER],
-    };
+    return { ...inMemorySettingsFallback };
   }
 }

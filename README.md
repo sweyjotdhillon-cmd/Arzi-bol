@@ -12,7 +12,7 @@ Designed from the ground up for **Zero-Trust BYOK Security**, **Multi-LLM Dynami
 
 - **Omni-Browser Web Audio Stabilization:** Client-side Web Audio API (`AudioWorkletNode`) captures and encodes microphone input directly into **16 kHz, 16-bit PCM `audio/wav`** (capped at 29 seconds with auto-submit). This bypasses Safari/iOS WebKit, Brave, and Chrome `MediaRecorder` WebM/Opus codec incompatibilities.
 - **Zero-Trust BYOK Security:** Bring Your Own Key (BYOK) support via the in-app Settings modal or server-side environment secrets. Powered by Cloudflare Workers (`worker/index.ts`), audio buffers and API keys exist strictly in volatile RAM for the duration of a single request—nothing is logged or written to disk.
-- **Multi-LLM Dynamic Routing:** Dynamically routes requests to the user's selected provider and model across **Google Gemini** (`gemini-1.5-flash`), **OpenAI** (`gpt-4o`), **Anthropic** (`claude-3-5-sonnet-20241022`), and **OpenRouter** (`google/gemini-1.5-flash`), with support for custom model identifiers.
+- **Multi-LLM Dynamic Routing:** Dynamically routes requests to the user's selected provider and model across **Google Gemini** (`gemini-2.5-flash`), **OpenAI** (`gpt-4o`), **Anthropic** (`claude-3-5-haiku-latest`), and **OpenRouter** (`google/gemini-2.5-flash`), with support for custom model identifiers.
 - **Deep Indian Statutory Mapping:** An advocate-grade system prompt maps transcribed grievances to **BNS 2023**, **IPC 1860** (where applicable), and specialized acts including the **IT Act**, **POCSO**, **PWDVA**, **SC/ST (Prevention of Atrocities) Act**, and **Motor Vehicles Act**.
 - **Anti-Prompt Injection Hardening:** Untrusted voice transcripts are strictly delimited and sanitized against prompt-injection attempts before reaching the legal drafting model.
 
@@ -80,7 +80,7 @@ Run both the Cloudflare Worker API (`:8788`) and the Vite frontend (`:5173`) wit
 - **Step 1:** Ensure `.env` is at the root directory.
 - **Step 2:** Run:
   ```bash
-  docker-compose up --build
+  docker compose up --build
   ```
 - **Step 3:** Open `http://localhost:5173` in your browser.
 
@@ -109,7 +109,9 @@ If running directly on your host machine with Node.js, **you must build `fronten
 
 ---
 
-## ⚠️ Mobile & LAN Testing Notice
+## 📱 Mobile Testing
 
 > **Important Browser Security Restriction:**
-> If you are testing Arzi-Bol on a mobile device over your local network (e.g., `http://192.168.x.x:5173`), modern browsers (iOS Safari, Android Chrome) will block microphone access over plain HTTP. You must either test directly on the host machine via `localhost`, or use a tunneling service like Cloudflare Tunnels/ngrok to test via HTTPS.
+> To test the microphone on a phone (iOS Safari or Android Chrome), you **must** use **Cloudflare Tunnels** (`*.trycloudflare.com`) or **ngrok** (`*.ngrok-free.app`). Mobile browsers strictly block `navigator.mediaDevices.getUserMedia` over plain HTTP LAN IP addresses (e.g., `http://192.168.x.x:5173`), requiring a valid `https://` origin (or `localhost` on the host machine).
+>
+> For example, expose the frontend/worker over HTTPS using Cloudflare Quick Tunnels (`cloudflared tunnel --url http://localhost:5173`) or ngrok (`ngrok http 5173`). Both `*.trycloudflare.com` and `*.ngrok-free.app` origins are explicitly permitted by the Worker's CORS validator.

@@ -15,7 +15,7 @@ services:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-http://localhost:5173,http://127.0.0.1:5173}
-    command: sh -c "echo SARVAM_API_KEY=\"$${SARVAM_API_KEY}\" > .dev.vars && echo GEMINI_API_KEY=\"$${GEMINI_API_KEY}\" >> .dev.vars && echo OPENAI_API_KEY=\"$${OPENAI_API_KEY}\" >> .dev.vars && echo ANTHROPIC_API_KEY=\"$${ANTHROPIC_API_KEY}\" >> .dev.vars && echo OPENROUTER_API_KEY=\"$${OPENROUTER_API_KEY}\" >> .dev.vars && npx wrangler dev --local --port 8788 --ip 0.0.0.0"
+    command: sh -c "echo SARVAM_API_KEY=\"$${SARVAM_API_KEY}\" > .dev.vars && echo GEMINI_API_KEY=\"$${GEMINI_API_KEY}\" >> .dev.vars && echo OPENAI_API_KEY=\"$${OPENAI_API_KEY}\" >> .dev.vars && echo ANTHROPIC_API_KEY=\"$${ANTHROPIC_API_KEY}\" >> .dev.vars && echo OPENROUTER_API_KEY=\"$${OPENROUTER_API_KEY}\" >> .dev.vars && echo ALLOWED_ORIGIN=\"$${ALLOWED_ORIGIN}\" >> .dev.vars && npx wrangler dev --config wrangler.jsonc --local --port 8788 --ip 0.0.0.0"
     networks:
       - arzibol-net
     restart: unless-stopped

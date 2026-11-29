@@ -23,10 +23,10 @@ const PROVIDER_MAP: Record<string, LlmProvider> = {
 };
 
 const DEFAULT_MODELS: Record<LlmProvider, string> = {
-  Gemini: 'gemini-1.5-flash',
+  Gemini: 'gemini-2.5-flash',
   OpenAI: 'gpt-4o',
-  Anthropic: 'claude-3-5-sonnet-20241022',
-  OpenRouter: 'google/gemini-1.5-flash',
+  Anthropic: 'claude-3-5-haiku-latest',
+  OpenRouter: 'google/gemini-2.5-flash',
 };
 
 const SAFE_MODEL_REGEX = /^[a-zA-Z0-9._:/-]+$/;
@@ -104,6 +104,7 @@ function isValidKey(value: unknown): value is string {
   return (
     trimmed.length > 0 &&
     trimmed !== 'your_key_here' &&
+    !/^your_.*key_here$/i.test(trimmed) &&
     trimmed !== 'undefined' &&
     trimmed !== 'null'
   );
@@ -226,6 +227,22 @@ function isLocalOrLanOrigin(origin: string): boolean {
   }
 }
 
+function isTunnelOrigin(origin: string): boolean {
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'https:') {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host.endsWith('.trycloudflare.com') ||
+      host.endsWith('.ngrok-free.app')
+    );
+  } catch {
+    return false;
+  }
+}
+
 function validateCors(
   request: Request,
   env: Env
@@ -249,6 +266,9 @@ function validateCors(
           .filter((o) => o.length > 0 && o !== '*')
       );
       isAllowed = allowedSet.has(requestOrigin);
+    }
+    if (!isAllowed && isTunnelOrigin(requestOrigin)) {
+      isAllowed = true;
     }
     if (!isAllowed && isLocalHost) {
       isAllowed =
@@ -461,6 +481,11 @@ async function draftPetitionWithLlm(
     }
 
     case 'Anthropic': {
+      const lowerModel = modelName.toLowerCase();
+      const maxTokens =
+        lowerModel.includes('opus') || lowerModel.includes('haiku')
+          ? 4096
+          : 8192;
       let response: Response;
       try {
         response = await fetchWithTimeout(
@@ -474,7 +499,7 @@ async function draftPetitionWithLlm(
             },
             body: JSON.stringify({
               model: modelName,
-              max_tokens: 8192,
+              max_tokens: maxTokens,
               temperature: 0.2,
               system: LEGAL_SYSTEM_PROMPT,
               messages: [{ role: 'user', content: userPrompt }],
@@ -588,6 +613,16 @@ async function draftPetitionWithLlm(
               {
                 role: 'user',
                 parts: [{ text: userPrompt }],
+              },
+            ],
+            safetySettings: [
+              {
+                category: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+                threshold: 'BLOCK_NONE',
+              },
+              {
+                category: 'HARM_CATEGORY_HARASSMENT',
+                threshold: 'BLOCK_NONE',
               },
             ],
             generationConfig: {

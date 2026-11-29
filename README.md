@@ -82,6 +82,7 @@ Run both the Cloudflare Worker API (`:8788`) and the Vite frontend (`:5173`) wit
   ```bash
   docker compose up --build
   ```
+  > **Warning:** On the very first run, wait **30–90 seconds** for the `frontend` container to install dependencies and finish compiling `frontend/dist` (before the `worker` service starts) before opening `http://localhost:5173`.
 - **Step 3:** Open `http://localhost:5173` in your browser.
 
 ---

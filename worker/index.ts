@@ -360,6 +360,13 @@ async function transcribeWithSarvam(
   audioFile: Blob,
   sarvamKey: string
 ): Promise<{ transcript: string; language: string }> {
+  if (!isValidKey(sarvamKey)) {
+    throw new ApiHttpError(
+      'No API keys configured. Please add your BYOK keys in the Settings menu, or configure server environment secrets.',
+      400
+    );
+  }
+
   const wavBlob =
     audioFile.type === 'audio/wav'
       ? audioFile
@@ -411,6 +418,13 @@ async function draftPetitionWithLlm(
   llmApiKey: string,
   llmModel: string
 ): Promise<string> {
+  if (!isValidKey(llmApiKey)) {
+    throw new ApiHttpError(
+      'No API keys configured. Please add your BYOK keys in the Settings menu, or configure server environment secrets.',
+      400
+    );
+  }
+
   const modelName = resolveLlmModel(llmModel, llmProvider);
   const safeLanguage = sanitizeLanguage(language);
   const safeTranscript = transcript.replace(
@@ -759,11 +773,14 @@ async function handleProcessAudio(
       llmProvider
     );
 
+    // Strict interception: abort before ANY external fetch if either key is
+    // missing, empty, null, or a placeholder. This prevents silent failures
+    // on production Workers where .dev.vars secrets are absent.
     if (!isValidKey(sarvamKey) || !isValidKey(llmApiKey)) {
       return jsonResponse(
         {
           error:
-            'API keys are missing. Please configure your BYOK keys in the Settings menu.',
+            'No API keys configured. Please add your BYOK keys in the Settings menu, or configure server environment secrets.',
         },
         400,
         corsHeaders
@@ -852,11 +869,14 @@ async function handleProcessText(
       llmProvider
     );
 
+    // Strict interception: abort before ANY external LLM fetch if the key is
+    // missing, empty, null, or a placeholder. This prevents silent failures
+    // on production Workers where .dev.vars secrets are absent.
     if (!isValidKey(llmApiKey)) {
       return jsonResponse(
         {
           error:
-            'API keys are missing. Please configure your BYOK keys in the Settings menu.',
+            'No API keys configured. Please add your BYOK keys in the Settings menu, or configure server environment secrets.',
         },
         400,
         corsHeaders

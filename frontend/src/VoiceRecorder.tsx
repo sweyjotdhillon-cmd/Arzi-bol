@@ -34,6 +34,7 @@ export interface VoiceRecorderProps {
 const MAX_RECORDING_SECONDS = 60;
 const API_PROCESS_AUDIO_PATH = '/api/process-audio';
 const WAV_PROCESSOR_BUFFER_SIZE = 4096;
+const TARGET_SAMPLE_RATE = 16000;
 
 const DENIED_ERROR_MESSAGE =
   'Microphone blocked. Please grant permissions or disable privacy shields (e.g., Brave Shields).';
@@ -79,6 +80,43 @@ function getAudioContextConstructor(): typeof AudioContext | undefined {
   );
 }
 
+async function ensureAudioContextRunning(
+  audioContext: AudioContext
+): Promise<void> {
+  const state = audioContext.state as AudioContextState | 'interrupted';
+  if (state === 'suspended' || state === 'interrupted') {
+    await audioContext.resume();
+  }
+}
+
+function downsampleTo16kHz(
+  samples: Float32Array,
+  sourceSampleRate: number
+): Float32Array {
+  if (
+    !Number.isFinite(sourceSampleRate) ||
+    sourceSampleRate <= 0 ||
+    sourceSampleRate === TARGET_SAMPLE_RATE
+  ) {
+    return samples;
+  }
+
+  const ratio = sourceSampleRate / TARGET_SAMPLE_RATE;
+  const targetLength = Math.max(1, Math.round(samples.length / ratio));
+  const resampled = new Float32Array(targetLength);
+
+  for (let i = 0; i < targetLength; i += 1) {
+    const sourceIndex = i * ratio;
+    const lowerIndex = Math.floor(sourceIndex);
+    const upperIndex = Math.min(lowerIndex + 1, samples.length - 1);
+    const weight = sourceIndex - lowerIndex;
+    resampled[i] =
+      samples[lowerIndex] * (1 - weight) + samples[upperIndex] * weight;
+  }
+
+  return resampled;
+}
+
 function writeAsciiString(view: DataView, offset: number, value: string): void {
   for (let i = 0; i < value.length; i += 1) {
     view.setUint8(offset + i, value.charCodeAt(i));
@@ -107,9 +145,10 @@ function interleaveChannels(channels: readonly Float32Array[]): Float32Array {
 
 function encodeWav(
   channelChunks: readonly Float32Array[][],
-  sampleRate: number
+  sourceSampleRate: number
 ): ArrayBuffer {
   const numChannels = channelChunks.length || 1;
+  const outputSampleRate = TARGET_SAMPLE_RATE;
   const mergedChannels = Array.from({ length: numChannels }, (_, chIndex) => {
     const chunks = channelChunks[chIndex] ?? [];
     const totalLength = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
@@ -119,7 +158,7 @@ function encodeWav(
       merged.set(chunk, offset);
       offset += chunk.length;
     }
-    return merged;
+    return downsampleTo16kHz(merged, sourceSampleRate);
   });
 
   const interleaved = interleaveChannels(mergedChannels);
@@ -138,8 +177,8 @@ function encodeWav(
   view.setUint32(16, 16, true); // Subchunk1Size (16 for PCM)
   view.setUint16(20, 1, true); // AudioFormat (1 = PCM)
   view.setUint16(22, numChannels, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * numChannels * bytesPerSample, true); // ByteRate
+  view.setUint32(24, outputSampleRate, true);
+  view.setUint32(28, outputSampleRate * numChannels * bytesPerSample, true); // ByteRate
   view.setUint16(32, numChannels * bytesPerSample, true); // BlockAlign
   view.setUint16(34, 16, true); // BitsPerSample
 
@@ -477,9 +516,7 @@ export function VoiceRecorder({
 
       let stream: MediaStream;
       try {
-        if (audioContext.state === 'suspended') {
-          await audioContext.resume();
-        }
+        await ensureAudioContextRunning(audioContext);
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch (err: unknown) {
         teardownAudioGraph();
@@ -534,9 +571,7 @@ export function VoiceRecorder({
 
       try {
         // Re-verify AudioContext is running after native permission prompt on iOS Safari
-        if (audioContext.state === 'suspended') {
-          await audioContext.resume();
-        }
+        await ensureAudioContextRunning(audioContext);
 
         sampleRateRef.current = audioContext.sampleRate;
 
@@ -649,9 +684,7 @@ export function VoiceRecorder({
     let audioContext: AudioContext;
     try {
       audioContext = new AudioContextCtor();
-      if (audioContext.state === 'suspended') {
-        await audioContext.resume();
-      }
+      await ensureAudioContextRunning(audioContext);
       audioContextRef.current = audioContext;
     } catch {
       teardownAudioGraph();

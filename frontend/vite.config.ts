@@ -44,6 +44,7 @@ export default defineConfig(async () => {
     server: {
       host: true,
       port: 5173,
+      allowedHosts: true,
       proxy: {
         '/api': {
           target: apiProxyTarget,

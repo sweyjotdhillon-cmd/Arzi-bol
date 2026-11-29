@@ -10,38 +10,36 @@ import {
 
 const MODEL_REGISTRY = {
   "Gemini": [
-    "gemini-1.5-flash",
     "gemini-1.5-pro",
+    "gemini-1.5-flash",
     "gemini-2.0-flash-exp",
     "Custom..."
   ],
   "OpenAI": [
-    "gpt-6.1-sol",
-    "gpt-6-astra",
-    "gpt-6.1-terra",
-    "gpt-6-luna",
+    "gpt-4o",
+    "gpt-4o-mini",
     "o1-preview",
     "o1-mini",
     "Custom..."
   ],
   "Anthropic": [
-    "claude-sonnet-5-5",
-    "claude-haiku-5-5",
-    "claude-opus-5-5",
-    "claude-fable-5-2",
+    "claude-3-5-sonnet-20241022",
+    "claude-3-5-haiku-20241022",
+    "claude-3-opus-20240229",
     "Custom..."
   ],
   "OpenRouter": [
     "google/gemini-flash-1.5",
     "anthropic/claude-3.5-sonnet",
+    "openai/gpt-4o",
     "meta-llama/llama-3.1-8b-instruct",
-    "liquid/lfm-40b",
     "Custom..."
   ]
 } as const;
 
 type ModelRegistryKey = keyof typeof MODEL_REGISTRY;
 const CUSTOM_MODEL_OPTION = 'Custom...';
+const SAFE_MODEL_REGEX = /^[a-zA-Z0-9._:/-]+$/;
 
 export interface ApiKeysConfig {
   sarvamApiKey: string;
@@ -62,21 +60,21 @@ const PROVIDER_OPTIONS: ReadonlyArray<{
     registryKey: 'Gemini',
     label: 'Gemini',
     keyPlaceholder: 'Enter your Google Gemini API key',
-    modelPlaceholder: 'e.g. gemini-1.5-flash',
+    modelPlaceholder: 'e.g. gemini-1.5-pro or models/gemini-1.5-flash',
   },
   {
     value: 'openai',
     registryKey: 'OpenAI',
     label: 'OpenAI',
     keyPlaceholder: 'Enter your OpenAI API key (sk-...)',
-    modelPlaceholder: 'e.g. gpt-6.1-sol',
+    modelPlaceholder: 'e.g. gpt-4o',
   },
   {
     value: 'anthropic',
     registryKey: 'Anthropic',
     label: 'Anthropic (Claude)',
     keyPlaceholder: 'Enter your Anthropic API key (sk-ant-...)',
-    modelPlaceholder: 'e.g. claude-sonnet-5-5',
+    modelPlaceholder: 'e.g. claude-3-5-sonnet-20241022',
   },
   {
     value: 'openrouter',
@@ -241,6 +239,19 @@ export function SettingsModal({ isOpen, onClose, onSaved }: SettingsModalProps) 
     if (isCustomModelSelected && !sanitizedCustomModel) {
       const errorMsg =
         'Custom model name cannot be blank. Please enter a valid model identifier.';
+      setModelError(errorMsg);
+      showError(errorMsg);
+      customModelInputRef.current?.focus();
+      return;
+    }
+
+    if (
+      isCustomModelSelected &&
+      (sanitizedCustomModel.includes('..') ||
+        !SAFE_MODEL_REGEX.test(sanitizedCustomModel))
+    ) {
+      const errorMsg =
+        'Model name may only contain letters, numbers, dots, underscores, colons, slashes, and hyphens.';
       setModelError(errorMsg);
       showError(errorMsg);
       customModelInputRef.current?.focus();

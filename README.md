@@ -1,86 +1,113 @@
-# ⚖️ Arzi-Bol: Voice-to-Legal Engine
+# ⚖️ Arzi-Bol — Voice-to-Legal Engine
 
-> Giving a voice to the voiceless through serverless, multi-LLM civic technology.
+> **Giving a voice to the voiceless through serverless, multi-LLM civic technology.**
 
-Arzi-Bol is a voice-first web application designed for India's unorganised sector. It allows citizens facing civic or workplace injustices to speak their grievances in regional dialects. The engine transcribes the audio, maps the legal facts to the new Bharatiya Nyaya Sanhita (BNS, 2023), and generates a formal Pratham Suchna Report (FIR) ready for police submission.
+Arzi-Bol is a voice-first civic-tech web application built for India's unorganised workforce. Citizens facing wage theft, workplace harassment, or civic injustices can speak their grievances naturally in regional dialects (Hindi, Punjabi, Urdu, or English). Arzi-Bol transcribes the audio, maps the facts to the **Bharatiya Nyaya Sanhita (BNS, 2023)** and specialized Indian statutes, and drafts a formal **Pratham Suchna Report (FIR)** ready for police submission—in seconds.
 
-## 🚀 Key Features
+Designed from the ground up for **Zero-Trust BYOK Security**, **Multi-LLM Dynamic Routing**, and **Omni-Browser Web Audio Stabilization**, Arzi-Bol runs entirely on the edge with zero server-side data retention.
 
-- **Voice-First Audio Capture:** Client-side Web Audio API encodes microphone input into 16kHz 16-bit PCM `audio/wav` (capped at 29 seconds with automatic submission to stay within Sarvam AI's 30s limit), bypassing browser-specific WebM incompatibilities.
-- **Multi-LLM Agnosticism:** Bring Your Own Key (BYOK) or server-side environment support for Gemini (`gemini-2.5-flash`), OpenAI (`gpt-4o`, `o3-mini`), Anthropic (`claude-3-5-sonnet-latest`), and OpenRouter, plus custom model identifiers.
-- **Zero-Retention Edge Architecture:** Powered by Cloudflare Workers (`worker/index.ts`). Audio buffers and API keys exist strictly in RAM for the duration of the fetch request. No data is written to disk.
-- **Deep Legal Mapping:** The core system prompt acts as a Senior Advocate, mapping raw transcripts to BNS 2023, IPC 1860, and specialized acts (IT Act, POCSO, PWDVA, SC/ST Atrocities Act, Motor Vehicles Act).
-- **Anti-Prompt Injection:** Hardened against untrusted audio inputs attempting to override system instructions.
+---
 
-## 🧠 End-to-End Workflow
+## 🚀 Key Features & Architecture Highlights
 
-1. **Speak:** User accepts the liability waiver and speaks a grievance in Hindi, Punjabi, Urdu, or English (up to 29 seconds).
-2. **Process:** React encodes a 16kHz 16-bit PCM `.wav` file and POSTs it to `/api/process-audio` on the Cloudflare Worker.
-3. **Transcribe:** The worker calls Sarvam AI (`saaras:v4`) to transcribe code-mixed Indian dialects.
-4. **Draft:** The Cloudflare Worker formats the exact payload required for the user's chosen LLM (Gemini, OpenAI, Anthropic, or OpenRouter) and passes the transcript through the Master Legal Prompt.
-5. **Output:** A structured Markdown FIR petition is returned to the user's screen for review, copy, or print/PDF export.
+- **Omni-Browser Web Audio Stabilization:** Client-side Web Audio API (`AudioWorkletNode` with `ScriptProcessorNode` / `MediaRecorder` fallback) captures and encodes microphone input directly into **16 kHz, 16-bit PCM `audio/wav`** (capped at 29 seconds with auto-submit). This bypasses Safari/iOS WebKit, Brave, and Chrome `MediaRecorder` WebM/Opus codec incompatibilities.
+- **Zero-Trust BYOK Security:** Bring Your Own Key (BYOK) support via the in-app Settings modal or server-side environment secrets. Powered by Cloudflare Workers (`worker/index.ts`), audio buffers and API keys exist strictly in volatile RAM for the duration of a single request—nothing is logged or written to disk.
+- **Multi-LLM Dynamic Routing:** Dynamically routes requests to the user's selected provider and model across **Google Gemini** (`gemini-2.5-flash`), **OpenAI** (`gpt-4o`, `o3-mini`), **Anthropic** (`claude-3-5-sonnet-latest`), and **OpenRouter**, with support for custom model identifiers.
+- **Deep Indian Statutory Mapping:** An advocate-grade system prompt maps transcribed grievances to **BNS 2023**, **IPC 1860** (where applicable), and specialized acts including the **IT Act**, **POCSO**, **PWDVA**, **SC/ST (Prevention of Atrocities) Act**, and **Motor Vehicles Act**.
+- **Anti-Prompt Injection Hardening:** Untrusted voice transcripts are strictly delimited and sanitized against prompt-injection attempts before reaching the legal drafting model.
 
-## 🛠️ Technical Stack
+---
 
-- **Frontend:** React, Tailwind CSS, Vite, Web Audio API (`AudioWorkletNode` + `MediaRecorder` fallback)
-- **Edge API & Static Assets:** Cloudflare Workers + Wrangler (`worker/index.ts`)
-- **Speech-to-Text:** Sarvam AI (`saaras:v4`)
-- **Intelligence:** Google Gemini, OpenAI, Anthropic, OpenRouter
+## 💰 Cost-Effectiveness & Scale
 
-## 💻 Local Development (Docker)
+Operating entirely on Cloudflare Edge with serverless AI execution costs micro-cents per petition, completely eliminating traditional legal advocate drafting fees and bridging the justice gap for unorganised workers.
 
-The repository includes a `docker-compose.yml` that runs the Cloudflare Worker (`wrangler dev`) on port `8788` and the Vite frontend on port `5173` over a shared `arzibol-net` bridge network:
+- **Zero Idle Infrastructure Cost:** Cloudflare Workers scale to zero when idle and execute in milliseconds at the edge—no dedicated GPU instances, no always-on VMs, and no database storage overhead.
+- **Zero-Retention Economics:** Because petitions are drafted statelessly in memory and exported directly on the client (Copy / Print / PDF), there are zero ongoing storage or compliance-archival costs.
+- **Flexible Provider Economics:** Communities, NGOs, and legal-aid clinics can plug in low-cost high-speed models (e.g., Gemini Flash or OpenRouter) or bring their own API keys without vendor lock-in.
 
-- **Frontend UI:** `http://localhost:5173` (port `5173`)
-- **Cloudflare Worker API:** `http://localhost:8788` (port `8788`, automatically proxied via `/api` from port `5173`)
+---
 
-### Quick Start with Docker
+## 🧠 End-to-End Pipeline
 
-```bash
-cp .env.example .env
-docker compose up --build
-```
+1. **Speak:** The user accepts the legal disclaimer and records up to 29 seconds of voice testimony in Hindi, Punjabi, Urdu, or English.
+2. **Stabilize & Encode:** The browser's Web Audio pipeline resamples and encodes the stream into a standard 16 kHz 16-bit mono `.wav` buffer and `POST`s it to `/api/process-audio`.
+3. **Transcribe:** The Cloudflare Worker forwards the audio to **Sarvam AI** (`saaras:v4`) for accurate code-mixed Indian dialect transcription.
+4. **Route & Draft:** The Worker formats the payload for the selected LLM provider (Gemini, OpenAI, Anthropic, or OpenRouter) and applies the hardened Senior Advocate legal prompt.
+5. **Export:** A structured, submission-ready Markdown FIR petition is rendered on screen for instant review, copying, or printing/PDF export.
 
-The `frontend` container runs `npm install && npm run build` to populate `frontend/dist` (mounted into the `worker` container) before serving on port `5173`. The `worker` container automatically writes any configured API keys from its environment into `/app/.dev.vars` so `wrangler dev` loads them locally.
+---
 
-Open **`http://localhost:5173`** in your browser. Without API keys in `.env`, you can configure your own Sarvam AI and LLM provider keys directly in the UI Settings modal (BYOK), or test the UI in Local Demo Mode.
+## 🛠️ Tech Stack
 
-> [!WARNING]
-> **Mobile / LAN Microphone Testing:** Testing the microphone on mobile devices over a local LAN IP (e.g., `http://192.168.x.x:5173`) requires HTTPS/TLS. Browsers will block `getUserMedia` over plain HTTP outside of `localhost`.
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend** | React, Vite, Tailwind CSS, Web Audio API (`AudioWorkletNode` + fallbacks) |
+| **Edge Runtime** | Cloudflare Workers + Wrangler (`worker/index.ts`) |
+| **Speech-to-Text** | Sarvam AI (`saaras:v4`) |
+| **LLM Providers** | Google Gemini, OpenAI, Anthropic, OpenRouter |
+| **Containers** | Docker & Docker Compose (`worker` + `frontend` bridge network) |
 
-### Environment Variables (`.env`)
+---
 
-Copy `.env.example` to `.env` and populate any provider keys you wish to use as server-side defaults (if omitted, users can still supply keys per-session via the UI Settings modal):
+## 🔐 Environment Configuration (`.env`)
+
+Create a `.env` file at the **root** of the repository (you can copy `.env.example` to `.env`). Populate `SARVAM_API_KEY` and at least one LLM provider key, or leave them blank to supply keys per-session in the UI Settings modal (BYOK):
 
 ```env
-# Speech-to-Text
-SARVAM_API_KEY=your_key_here
+# Speech-to-Text (Required for live transcription)
+SARVAM_API_KEY=
 
-# Multi-LLM Providers (configure one or more)
-GEMINI_API_KEY=your_gemini_key_here
-OPENAI_API_KEY=your_openai_key_here
-ANTHROPIC_API_KEY=your_anthropic_key_here
-OPENROUTER_API_KEY=your_openrouter_key_here
+# Multi-LLM Providers (Configure at least one for server-side routing)
+GEMINI_API_KEY=
+OPENAI_API_KEY=
+ANTHROPIC_API_KEY=
+OPENROUTER_API_KEY=
 
-# Cloudflare Worker CORS allowlist
+# Optional Local Networking Defaults
 ALLOWED_ORIGIN=http://localhost:5173,http://127.0.0.1:5173
-
-# Frontend API base URL (proxied through Vite dev server or nginx to Worker)
 VITE_API_URL=/api
 ```
 
-### Quick Start without Docker (Localhost)
+> **Security Note:** Never commit `.env` or `.dev.vars` files to version control. Both are gitignored by default.
 
-```bash
-# 1. Build frontend/dist so Wrangler's ASSETS binding is populated
-npm --prefix frontend install
-npm --prefix frontend run build
+---
 
-# 2. Terminal 1: Start the Cloudflare Worker API on port 8788
-npx wrangler dev --config wrangler.jsonc --local --port 8788
+## 🐳 Option 1: Docker Deployment (Recommended)
 
-# 3. Terminal 2: Start the Vite Frontend on port 5173
-npm --prefix frontend run dev
-```
+Run both the Cloudflare Worker API (`:8788`) and the Vite frontend (`:5173`) with automatic `frontend/dist` building and `.dev.vars` injection:
 
-Open **`http://localhost:5173`** in your browser.
+- **Step 1:** Ensure `.env` is at the root directory.
+- **Step 2:** Run:
+  ```bash
+  docker-compose up --build
+  ```
+- **Step 3:** Open `http://localhost:5173` in your browser.
+
+---
+
+## 💻 Option 2: Localhost Deployment (Non-Docker)
+
+If running directly on your host machine with Node.js, **you must build `frontend/dist` before starting Wrangler**, otherwise Wrangler's static asset binding will fail to serve the UI. Follow these exact sequential steps:
+
+- **Step 1:** Build the frontend bundle:
+  ```bash
+  cd frontend && npm install && npm run build
+  ```
+- **Step 2:** Install Worker dependencies:
+  ```bash
+  cd ../worker && npm install
+  ```
+- **Step 3:** Copy your `.env` keys into a `.dev.vars` file inside the `worker/` directory (Wrangler requires this for local secrets).
+- **Step 4:** Start the local Cloudflare Worker server:
+  ```bash
+  npx wrangler dev index.ts --local --port 8788 --ip 0.0.0.0
+  ```
+- **Step 5:** Open `http://localhost:8788` in your browser.
+
+---
+
+## ⚠️ Mobile & LAN Testing Notice
+
+> **Important Browser Security Restriction:**
+> If you are testing Arzi-Bol on a mobile device over your local network (e.g., `http://192.168.x.x:5173`), modern browsers (iOS Safari, Android Chrome) will block microphone access over plain HTTP. You must either test directly on the host machine via `localhost`, or use a tunneling service like Cloudflare Tunnels/ngrok to test via HTTPS.

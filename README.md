@@ -10,9 +10,9 @@ Designed from the ground up for **Zero-Trust BYOK Security**, **Multi-LLM Dynami
 
 ## 🚀 Key Features & Architecture Highlights
 
-- **Omni-Browser Web Audio Stabilization:** Client-side Web Audio API (`AudioWorkletNode` with `ScriptProcessorNode` / `MediaRecorder` fallback) captures and encodes microphone input directly into **16 kHz, 16-bit PCM `audio/wav`** (capped at 29 seconds with auto-submit). This bypasses Safari/iOS WebKit, Brave, and Chrome `MediaRecorder` WebM/Opus codec incompatibilities.
+- **Omni-Browser Web Audio Stabilization:** Client-side Web Audio API (`AudioWorkletNode`) captures and encodes microphone input directly into **16 kHz, 16-bit PCM `audio/wav`** (capped at 29 seconds with auto-submit). This bypasses Safari/iOS WebKit, Brave, and Chrome `MediaRecorder` WebM/Opus codec incompatibilities.
 - **Zero-Trust BYOK Security:** Bring Your Own Key (BYOK) support via the in-app Settings modal or server-side environment secrets. Powered by Cloudflare Workers (`worker/index.ts`), audio buffers and API keys exist strictly in volatile RAM for the duration of a single request—nothing is logged or written to disk.
-- **Multi-LLM Dynamic Routing:** Dynamically routes requests to the user's selected provider and model across **Google Gemini** (`gemini-2.5-flash`), **OpenAI** (`gpt-4o`, `o3-mini`), **Anthropic** (`claude-3-5-sonnet-latest`), and **OpenRouter**, with support for custom model identifiers.
+- **Multi-LLM Dynamic Routing:** Dynamically routes requests to the user's selected provider and model across **Google Gemini** (`gemini-1.5-flash`), **OpenAI** (`gpt-4o`), **Anthropic** (`claude-3-5-sonnet-20241022`), and **OpenRouter** (`google/gemini-1.5-flash`), with support for custom model identifiers.
 - **Deep Indian Statutory Mapping:** An advocate-grade system prompt maps transcribed grievances to **BNS 2023**, **IPC 1860** (where applicable), and specialized acts including the **IT Act**, **POCSO**, **PWDVA**, **SC/ST (Prevention of Atrocities) Act**, and **Motor Vehicles Act**.
 - **Anti-Prompt Injection Hardening:** Untrusted voice transcripts are strictly delimited and sanitized against prompt-injection attempts before reaching the legal drafting model.
 
@@ -42,7 +42,7 @@ Operating entirely on Cloudflare Edge with serverless AI execution costs micro-c
 
 | Layer | Technology |
 | :--- | :--- |
-| **Frontend** | React, Vite, Tailwind CSS, Web Audio API (`AudioWorkletNode` + fallbacks) |
+| **Frontend** | React, Vite, Tailwind CSS, Web Audio API (`AudioWorkletNode`) |
 | **Edge Runtime** | Cloudflare Workers + Wrangler (`worker/index.ts`) |
 | **Speech-to-Text** | Sarvam AI (`saaras:v4`) |
 | **LLM Providers** | Google Gemini, OpenAI, Anthropic, OpenRouter |
@@ -88,20 +88,22 @@ Run both the Cloudflare Worker API (`:8788`) and the Vite frontend (`:5173`) wit
 
 ## 💻 Option 2: Localhost Deployment (Non-Docker)
 
-If running directly on your host machine with Node.js, **you must build `frontend/dist` before starting Wrangler**, otherwise Wrangler's static asset binding will fail to serve the UI. Follow these exact sequential steps:
+**Prerequisite:** **Node.js >= 22.12** is strictly required by Cloudflare Wrangler.
 
-- **Step 1:** Build the frontend bundle:
+If running directly on your host machine with Node.js, **you must build `frontend/dist` before starting Wrangler**, otherwise Wrangler's static asset binding will fail to serve the UI. Follow these exact sequential steps from a fresh clone:
+
+- **Step 1:** Install root dependencies:
   ```bash
-  cd frontend && npm install && npm run build
+  npm install
   ```
-- **Step 2:** Install Worker dependencies:
+- **Step 2:** Install frontend dependencies and build `frontend/dist` (the Worker requires `frontend/dist` to exist):
   ```bash
-  cd ../worker && npm install
+  cd frontend && npm install && npm run build && cd ..
   ```
-- **Step 3:** Copy your `.env` keys into a `.dev.vars` file inside the `worker/` directory (Wrangler requires this for local secrets).
-- **Step 4:** Start the local Cloudflare Worker server:
+- **Step 3:** Create a `.dev.vars` file at the **root** of the project (next to `wrangler.jsonc`), **NOT** inside `worker/`, and populate your API keys (`SARVAM_API_KEY`, `GEMINI_API_KEY`, etc.).
+- **Step 4:** Start the local Cloudflare Worker server from the project root:
   ```bash
-  npx wrangler dev index.ts --local --port 8788 --ip 0.0.0.0
+  npx wrangler dev --local --port 8788 --ip 0.0.0.0
   ```
 - **Step 5:** Open `http://localhost:8788` in your browser.
 

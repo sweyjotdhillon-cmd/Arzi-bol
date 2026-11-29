@@ -15,23 +15,13 @@ services:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-http://localhost:5173,http://127.0.0.1:5173}
-    command: >
-      sh -c '
-      : > /app/.dev.vars &&
-      for var in SARVAM_API_KEY GEMINI_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY OPENROUTER_API_KEY ALLOWED_ORIGIN; do
-        eval "val=\$$var";
-        if [ -n "$$val" ]; then
-          printf "%s=%s\n" "$$var" "$$val" >> /app/.dev.vars;
-        fi;
-      done &&
-      exec wrangler dev --config wrangler.jsonc --local --port 8788 --ip 0.0.0.0
-      '
+    command: sh -c "echo SARVAM_API_KEY=\"$${SARVAM_API_KEY}\" > .dev.vars && echo GEMINI_API_KEY=\"$${GEMINI_API_KEY}\" >> .dev.vars && echo OPENAI_API_KEY=\"$${OPENAI_API_KEY}\" >> .dev.vars && echo ANTHROPIC_API_KEY=\"$${ANTHROPIC_API_KEY}\" >> .dev.vars && echo OPENROUTER_API_KEY=\"$${OPENROUTER_API_KEY}\" >> .dev.vars && npx wrangler dev --local --port 8788 --ip 0.0.0.0"
     networks:
       - arzibol-net
     restart: unless-stopped
 
   frontend:
-    image: node:20-alpine
+    image: node:22-alpine
     working_dir: /app
     command: sh -c "npm install && npm run build && npm run dev -- --host 0.0.0.0 --port 5173"
     ports:

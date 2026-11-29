@@ -444,6 +444,7 @@ export function VoiceRecorder({
           rawError,
           'Failed to process your recording. Please try again.'
         );
+        setRecordedBlob(wavBlob);
         showError(cleanMessage);
         setRecorderState('error');
         setErrorMessage(cleanMessage);
@@ -503,10 +504,10 @@ export function VoiceRecorder({
               return;
             }
             const wavBlob = new Blob([wavData], { type: 'audio/wav' });
+            setRecordedBlob(wavBlob);
             if (autoSubmit) {
               void submitRecording(wavBlob);
             } else {
-              setRecordedBlob(wavBlob);
               setRecorderState('idle');
             }
           } catch {
@@ -563,10 +564,10 @@ export function VoiceRecorder({
       return;
     }
     const wavBlob = new Blob([wavData], { type: 'audio/wav' });
+    setRecordedBlob(wavBlob);
     if (autoSubmit) {
       void submitRecording(wavBlob);
     } else {
-      setRecordedBlob(wavBlob);
       setRecorderState('idle');
     }
   }, [clearTimer, submitRecording, teardownAudioGraph]);

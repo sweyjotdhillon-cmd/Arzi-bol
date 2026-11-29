@@ -10,7 +10,6 @@ import {
 
 const MODEL_REGISTRY = {
   "Gemini": [
-    "gemini-1.5-flash",
     "gemini-2.5-flash",
     "gemini-2.5-pro",
     "Custom..."
@@ -23,13 +22,12 @@ const MODEL_REGISTRY = {
     "Custom..."
   ],
   "Anthropic": [
-    "claude-3-5-sonnet-20241022",
     "claude-3-5-haiku-latest",
     "claude-3-7-sonnet-latest",
     "Custom..."
   ],
   "OpenRouter": [
-    "google/gemini-1.5-flash",
+    "google/gemini-2.5-flash",
     "anthropic/claude-3.5-sonnet",
     "openai/gpt-4o",
     "meta-llama/llama-3.1-8b-instruct",
@@ -60,7 +58,7 @@ const PROVIDER_OPTIONS: ReadonlyArray<{
     registryKey: 'Gemini',
     label: 'Gemini',
     keyPlaceholder: 'Enter your Google Gemini API key',
-    modelPlaceholder: 'e.g. gemini-1.5-flash or models/gemini-1.5-flash',
+    modelPlaceholder: 'e.g. gemini-2.5-flash or models/gemini-2.5-flash',
   },
   {
     value: 'openai',
@@ -74,14 +72,14 @@ const PROVIDER_OPTIONS: ReadonlyArray<{
     registryKey: 'Anthropic',
     label: 'Anthropic (Claude)',
     keyPlaceholder: 'Enter your Anthropic API key (sk-ant-...)',
-    modelPlaceholder: 'e.g. claude-3-5-sonnet-20241022',
+    modelPlaceholder: 'e.g. claude-3-5-haiku-latest',
   },
   {
     value: 'openrouter',
     registryKey: 'OpenRouter',
     label: 'OpenRouter',
     keyPlaceholder: 'Enter your OpenRouter API key (sk-or-...)',
-    modelPlaceholder: 'e.g. google/gemini-1.5-flash',
+    modelPlaceholder: 'e.g. google/gemini-2.5-flash',
   },
 ];
 

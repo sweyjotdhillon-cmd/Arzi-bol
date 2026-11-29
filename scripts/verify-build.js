@@ -97,7 +97,7 @@ async function verifyDummyAudioUpload() {
   const form = new FormData();
   form.append('file', new Blob([wavBuffer], { type: 'audio/wav' }), 'verify-probe.wav');
   form.append('llmProvider', 'gemini');
-  form.append('llmModel', 'models/gemini-1.5-flash');
+  form.append('llmModel', 'models/gemini-2.5-flash');
 
   const res = await fetchWithTimeout(`${WORKER_URL}/api/process-audio`, {
     method: 'POST',

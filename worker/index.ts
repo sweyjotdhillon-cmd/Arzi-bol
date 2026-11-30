@@ -14,6 +14,10 @@ export interface Env {
    *  When set, all POST requests to /api/* must include the header
    *  `X-Api-Token: <value>` or they are rejected with 401. */
   API_SECRET_TOKEN?: string;
+  /** Optional shared-secret guard (Audit Finding 1.1).
+   *  When set, all POST requests to /api/* must include the header
+   *  `x-api-secret: <value>` or they are rejected with 401 Unauthorized. */
+  ARZI_BOL_API_SECRET?: string;
 }
 
 type LlmProvider = 'Gemini' | 'OpenAI' | 'Anthropic' | 'OpenRouter';
@@ -311,7 +315,7 @@ function validateCors(
         'Access-Control-Allow-Origin': requestOrigin,
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
         'Access-Control-Allow-Headers':
-          'Content-Type, Authorization, X-Requested-With',
+          'Content-Type, Authorization, X-Requested-With, x-api-secret, X-Api-Token',
         'Access-Control-Max-Age': '86400',
         Vary: 'Origin',
       },
@@ -539,11 +543,10 @@ async function draftPetitionWithLlm(
 
     case 'Anthropic': {
       const lowerModel = modelName.toLowerCase();
-      // Finding A4-1: Correct max_tokens per model generation.
-      // claude-haiku-4-5 and claude-sonnet-4-5 support 8192 output tokens.
-      // claude-opus-4 supports 32000 output tokens.
-      // The old heuristic (haiku|opus → 4096) silently truncated long petitions.
-      const maxTokens = lowerModel.includes('opus') ? 32_000 : 8_192;
+      // Finding 5.1: Default to 8192 output tokens for all Anthropic models
+      // (including Claude 3.5/4.5 Haiku) to prevent silent legal petition
+      // truncation; only legacy opus-3 models remain capped at 4096.
+      const maxTokens = lowerModel.includes('opus-3') ? 4096 : 8192;
       let response: Response;
       try {
         response = await fetchWithTimeout(
@@ -1009,6 +1012,21 @@ export default {
             405,
             corsHeaders
           );
+        }
+
+        // Audit Finding 1.1: Shared-secret authentication guard.
+        // If ARZI_BOL_API_SECRET is configured on the server, require callers
+        // to pass a matching `x-api-secret` header or reject with 401.
+        const arziBolSecret = (env.ARZI_BOL_API_SECRET || '').trim();
+        if (arziBolSecret) {
+          const clientSecret = (request.headers.get('x-api-secret') || '').trim();
+          if (!clientSecret || clientSecret !== arziBolSecret) {
+            return jsonResponse(
+              { error: 'Unauthorized.' },
+              401,
+              corsHeaders
+            );
+          }
         }
 
         // Finding B1-1: Optional shared-secret endpoint protection.

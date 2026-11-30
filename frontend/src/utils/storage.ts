@@ -40,28 +40,38 @@ export function saveStoredApiSettings(settings: StoredApiSettings): boolean {
   inMemorySettingsFallback = { ...settings };
   try {
     if (settings.sarvamKey) {
-      window.localStorage.setItem(API_STORAGE_KEYS.sarvam, settings.sarvamKey);
+      window.sessionStorage.setItem(API_STORAGE_KEYS.sarvam, settings.sarvamKey);
     } else {
-      window.localStorage.removeItem(API_STORAGE_KEYS.sarvam);
+      window.sessionStorage.removeItem(API_STORAGE_KEYS.sarvam);
     }
 
-    window.localStorage.setItem(
+    window.sessionStorage.setItem(
       API_STORAGE_KEYS.llmProvider,
       settings.llmProvider
     );
-    window.localStorage.setItem(API_STORAGE_KEYS.llmModel, settings.llmModel);
+    window.sessionStorage.setItem(API_STORAGE_KEYS.llmModel, settings.llmModel);
 
     if (settings.llmApiKey) {
-      window.localStorage.setItem(
+      window.sessionStorage.setItem(
         API_STORAGE_KEYS.llmApiKey,
         settings.llmApiKey
       );
     } else {
-      window.localStorage.removeItem(API_STORAGE_KEYS.llmApiKey);
+      window.sessionStorage.removeItem(API_STORAGE_KEYS.llmApiKey);
     }
 
-    window.localStorage.removeItem(API_STORAGE_KEYS.gemini);
-    window.localStorage.removeItem(API_STORAGE_KEYS.geminiModel);
+    window.sessionStorage.removeItem(API_STORAGE_KEYS.gemini);
+    window.sessionStorage.removeItem(API_STORAGE_KEYS.geminiModel);
+
+    // Ensure no legacy BYOK keys remain in persistent localStorage
+    try {
+      window.localStorage.removeItem(API_STORAGE_KEYS.sarvam);
+      window.localStorage.removeItem(API_STORAGE_KEYS.llmApiKey);
+      window.localStorage.removeItem(API_STORAGE_KEYS.gemini);
+    } catch {
+      // Ignore localStorage cleanup errors
+    }
+
     useInMemoryFallback = false;
     return true;
   } catch {
@@ -84,7 +94,7 @@ export function normalizeLlmProvider(raw: string | null | undefined): LlmProvide
 }
 
 /**
- * Loads user-provided API keys and LLM provider/model preferences strictly from browser localStorage.
+ * Loads user-provided API keys and LLM provider/model preferences strictly from browser sessionStorage.
  */
 export function loadStoredApiSettings(): StoredApiSettings {
   if (useInMemoryFallback) {
@@ -92,17 +102,17 @@ export function loadStoredApiSettings(): StoredApiSettings {
   }
   try {
     const sarvamKey =
-      window.localStorage.getItem(API_STORAGE_KEYS.sarvam)?.trim() ?? '';
+      window.sessionStorage.getItem(API_STORAGE_KEYS.sarvam)?.trim() ?? '';
     const llmProvider = normalizeLlmProvider(
-      window.localStorage.getItem(API_STORAGE_KEYS.llmProvider)
+      window.sessionStorage.getItem(API_STORAGE_KEYS.llmProvider)
     );
     const llmApiKey =
-      window.localStorage.getItem(API_STORAGE_KEYS.llmApiKey)?.trim() ||
-      window.localStorage.getItem(API_STORAGE_KEYS.gemini)?.trim() ||
+      window.sessionStorage.getItem(API_STORAGE_KEYS.llmApiKey)?.trim() ||
+      window.sessionStorage.getItem(API_STORAGE_KEYS.gemini)?.trim() ||
       '';
     const llmModel =
-      window.localStorage.getItem(API_STORAGE_KEYS.llmModel)?.trim() ||
-      window.localStorage.getItem(API_STORAGE_KEYS.geminiModel)?.trim() ||
+      window.sessionStorage.getItem(API_STORAGE_KEYS.llmModel)?.trim() ||
+      window.sessionStorage.getItem(API_STORAGE_KEYS.geminiModel)?.trim() ||
       DEFAULT_MODEL_BY_PROVIDER[llmProvider];
 
     return { sarvamKey, llmProvider, llmApiKey, llmModel };
@@ -112,8 +122,8 @@ export function loadStoredApiSettings(): StoredApiSettings {
 }
 
 /**
- * Finding B3-2: Clears all stored BYOK API keys and resets provider/model
- * preferences from both localStorage and the in-memory fallback.
+ * Finding B3-2 / 3.1 / 8.1: Clears all stored BYOK API keys and resets provider/model
+ * preferences from sessionStorage, any legacy localStorage entries, and the in-memory fallback.
  */
 export function clearStoredApiSettings(): void {
   inMemorySettingsFallback = {
@@ -124,6 +134,13 @@ export function clearStoredApiSettings(): void {
   };
   useInMemoryFallback = false;
   try {
+    window.sessionStorage.removeItem(API_STORAGE_KEYS.sarvam);
+    window.sessionStorage.removeItem(API_STORAGE_KEYS.llmProvider);
+    window.sessionStorage.removeItem(API_STORAGE_KEYS.llmApiKey);
+    window.sessionStorage.removeItem(API_STORAGE_KEYS.llmModel);
+    window.sessionStorage.removeItem(API_STORAGE_KEYS.gemini);
+    window.sessionStorage.removeItem(API_STORAGE_KEYS.geminiModel);
+
     window.localStorage.removeItem(API_STORAGE_KEYS.sarvam);
     window.localStorage.removeItem(API_STORAGE_KEYS.llmProvider);
     window.localStorage.removeItem(API_STORAGE_KEYS.llmApiKey);

@@ -114,7 +114,7 @@ If running directly on your host machine with Node.js, **you must build `fronten
   ```bash
   npx wrangler dev --local --port 8788 --ip 0.0.0.0
   ```
-  > **First-time Wrangler users:** `wrangler dev` may open a browser window and prompt you to log in with a **free** Cloudflare account. This is required even for fully local development (Wrangler uses your account to fetch runtime metadata). You do **not** need to deploy anything — a free account is sufficient.
+  > **First-time Wrangler users:** Wrangler may prompt you to log in to a free Cloudflare account in your browser on the first run. This is normal and required for local development. You do **not** need to deploy anything — a free account is sufficient.
 - **Step 5:** Open `http://localhost:8788` in your browser.
   > **Note on Wrangler URLs:** Wrangler will output several URLs (e.g., `192.168.x.x`, `10.x.x.x`, `127.0.0.1`). Always use `http://localhost:8788` or `http://127.0.0.1:8788` in your browser. In this mode, **all requests (UI and API) go through port 8788** — there is no separate frontend port.
 - **Step 6 (Configure API Keys):**

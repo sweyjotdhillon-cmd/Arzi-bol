@@ -88,8 +88,7 @@ const ASSET_SECURITY_HEADERS: Record<string, string> = {
   'Permissions-Policy': 'microphone=*, camera=()',
 };
 
-const SANITIZED_API_ERROR_MESSAGE =
-  'API execution failed. Please verify your keys and model compatibility.';
+const WORKER_USER_AGENT = 'ArziBol-Worker/1.0';
 
 class ApiHttpError extends Error {
   statusCode: number;
@@ -350,11 +349,23 @@ async function fetchWithTimeout(
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
-  } catch {
-    throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function createUpstreamHttpError(
+  provider: string,
+  response: Response
+): Promise<ApiHttpError> {
+  const rawBody = await response.text().catch(() => '');
+  const detail = rawBody.trim().slice(0, 1000);
+  const message = detail
+    ? `${provider} API error (${response.status}): ${detail}`
+    : `${provider} API error (${response.status})`;
+  const statusCode =
+    response.status >= 400 && response.status < 500 ? 400 : 502;
+  return new ApiHttpError(message, statusCode);
 }
 
 // Finding B4-1: Extend WAV validation to also check the fmt sub-chunk header
@@ -416,24 +427,20 @@ async function transcribeWithSarvam(
   sarvamForm.append('model', 'saaras:v4');
   sarvamForm.append('mode', 'transcribe');
 
-  let response: Response;
-  try {
-    response = await fetchWithTimeout(
-      'https://api.sarvam.ai/speech-to-text',
-      {
-        method: 'POST',
-        headers: {
-          'api-subscription-key': sarvamKey,
-        },
-        body: sarvamForm,
-      }
-    );
-  } catch {
-    throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
-  }
+  const response = await fetchWithTimeout(
+    'https://api.sarvam.ai/speech-to-text',
+    {
+      method: 'POST',
+      headers: {
+        'api-subscription-key': sarvamKey,
+        'User-Agent': WORKER_USER_AGENT,
+      },
+      body: sarvamForm,
+    }
+  );
 
   if (!response.ok) {
-    throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
+    throw await createUpstreamHttpError('Sarvam', response);
   }
 
   const data = (await response.json().catch(() => null)) as {
@@ -497,25 +504,21 @@ async function draftPetitionWithLlm(
             ],
           };
 
-      let response: Response;
-      try {
-        response = await fetchWithTimeout(
-          'https://api.openai.com/v1/chat/completions',
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${llmApiKey}`,
-            },
-            body: JSON.stringify(openAiPayload),
-          }
-        );
-      } catch {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
-      }
+      const response = await fetchWithTimeout(
+        'https://api.openai.com/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${llmApiKey}`,
+            'User-Agent': WORKER_USER_AGENT,
+          },
+          body: JSON.stringify(openAiPayload),
+        }
+      );
 
       if (!response.ok) {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
+        throw await createUpstreamHttpError('OpenAI', response);
       }
 
       const data = (await response.json().catch(() => null)) as {
@@ -523,12 +526,13 @@ async function draftPetitionWithLlm(
         choices?: Array<{ message?: { content?: unknown } }>;
       } | null;
       if (data?.error || !Array.isArray(data?.choices) || data.choices.length === 0) {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 502);
+        const detail = data?.error ? JSON.stringify(data.error).slice(0, 500) : 'No choices returned.';
+        throw new ApiHttpError(`OpenAI API error: ${detail}`, 502);
       }
       const content = data?.choices?.[0]?.message?.content;
       const legalPetition = typeof content === 'string' ? content.trim() : '';
       if (!legalPetition) {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
+        throw new ApiHttpError('OpenAI API returned an empty completion.', 502);
       }
       return legalPetition;
     }
@@ -539,31 +543,27 @@ async function draftPetitionWithLlm(
       // (including Claude 3.5/4.5 Haiku) to prevent silent legal petition
       // truncation; only legacy opus-3 models remain capped at 4096.
       const maxTokens = lowerModel.includes('opus-3') ? 4096 : 8192;
-      let response: Response;
-      try {
-        response = await fetchWithTimeout(
-          'https://api.anthropic.com/v1/messages',
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-api-key': llmApiKey,
-              'anthropic-version': '2023-06-01',
-            },
-            body: JSON.stringify({
-              model: modelName,
-              max_tokens: maxTokens,
-              system: LEGAL_SYSTEM_PROMPT,
-              messages: [{ role: 'user', content: userPrompt }],
-            }),
-          }
-        );
-      } catch {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
-      }
+      const response = await fetchWithTimeout(
+        'https://api.anthropic.com/v1/messages',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': llmApiKey,
+            'anthropic-version': '2023-06-01',
+            'User-Agent': WORKER_USER_AGENT,
+          },
+          body: JSON.stringify({
+            model: modelName,
+            max_tokens: maxTokens,
+            system: LEGAL_SYSTEM_PROMPT,
+            messages: [{ role: 'user', content: userPrompt }],
+          }),
+        }
+      );
 
       if (!response.ok) {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
+        throw await createUpstreamHttpError('Anthropic', response);
       }
 
       const data = (await response.json().catch(() => null)) as {
@@ -581,7 +581,7 @@ async function draftPetitionWithLlm(
             .trim()
         : '';
       if (!legalPetition) {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
+        throw new ApiHttpError('Anthropic API returned an empty completion.', 502);
       }
       return legalPetition;
     }
@@ -607,25 +607,21 @@ async function draftPetitionWithLlm(
             ],
           };
 
-      let response: Response;
-      try {
-        response = await fetchWithTimeout(
-          'https://openrouter.ai/api/v1/chat/completions',
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${llmApiKey}`,
-            },
-            body: JSON.stringify(openRouterPayload),
-          }
-        );
-      } catch {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
-      }
+      const response = await fetchWithTimeout(
+        'https://openrouter.ai/api/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${llmApiKey}`,
+            'User-Agent': WORKER_USER_AGENT,
+          },
+          body: JSON.stringify(openRouterPayload),
+        }
+      );
 
       if (!response.ok) {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
+        throw await createUpstreamHttpError('OpenRouter', response);
       }
 
       const data = (await response.json().catch(() => null)) as {
@@ -633,12 +629,13 @@ async function draftPetitionWithLlm(
         choices?: Array<{ message?: { content?: unknown } }>;
       } | null;
       if (data?.error || !Array.isArray(data?.choices) || data.choices.length === 0) {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 502);
+        const detail = data?.error ? JSON.stringify(data.error).slice(0, 500) : 'No choices returned.';
+        throw new ApiHttpError(`OpenRouter API error: ${detail}`, 502);
       }
       const content = data?.choices?.[0]?.message?.content;
       const legalPetition = typeof content === 'string' ? content.trim() : '';
       if (!legalPetition) {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
+        throw new ApiHttpError('OpenRouter API returned an empty completion.', 502);
       }
       return legalPetition;
     }
@@ -649,45 +646,41 @@ async function draftPetitionWithLlm(
         normalizedGeminiModel
       )}:generateContent`;
 
-      let response: Response;
-      try {
-        response = await fetchWithTimeout(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': llmApiKey,
+      const response = await fetchWithTimeout(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': llmApiKey,
+          'User-Agent': WORKER_USER_AGENT,
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: LEGAL_SYSTEM_PROMPT }],
           },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: LEGAL_SYSTEM_PROMPT }],
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: userPrompt }],
             },
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: userPrompt }],
-              },
-            ],
-            safetySettings: [
-              {
-                category: 'HARM_CATEGORY_DANGEROUS_CONTENT',
-                threshold: 'BLOCK_NONE',
-              },
-              {
-                category: 'HARM_CATEGORY_HARASSMENT',
-                threshold: 'BLOCK_NONE',
-              },
-            ],
-            generationConfig: {
-              temperature: 0.2,
+          ],
+          safetySettings: [
+            {
+              category: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+              threshold: 'BLOCK_NONE',
             },
-          }),
-        });
-      } catch {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
-      }
+            {
+              category: 'HARM_CATEGORY_HARASSMENT',
+              threshold: 'BLOCK_NONE',
+            },
+          ],
+          generationConfig: {
+            temperature: 0.2,
+          },
+        }),
+      });
 
       if (!response.ok) {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
+        throw await createUpstreamHttpError('Gemini', response);
       }
 
       const data = (await response.json().catch(() => null)) as {
@@ -704,7 +697,7 @@ async function draftPetitionWithLlm(
             .trim()
         : '';
       if (!legalPetition) {
-        throw new ApiHttpError(SANITIZED_API_ERROR_MESSAGE, 500);
+        throw new ApiHttpError('Gemini API returned an empty response.', 502);
       }
       return legalPetition;
     }
@@ -862,11 +855,11 @@ async function handleProcessAudio(
     if (err instanceof ApiHttpError) {
       return jsonResponse({ error: err.message }, err.statusCode, corsHeaders);
     }
-    return jsonResponse(
-      { error: 'An error occurred while processing your audio request.' },
-      500,
-      corsHeaders
-    );
+    const detail =
+      err instanceof Error && err.message.trim()
+        ? err.message.trim()
+        : 'Upstream audio request failed.';
+    return jsonResponse({ error: detail }, 502, corsHeaders);
   }
 }
 
@@ -945,11 +938,11 @@ async function handleProcessText(
     if (err instanceof ApiHttpError) {
       return jsonResponse({ error: err.message }, err.statusCode, corsHeaders);
     }
-    return jsonResponse(
-      { error: 'An error occurred while processing your text request.' },
-      500,
-      corsHeaders
-    );
+    const detail =
+      err instanceof Error && err.message.trim()
+        ? err.message.trim()
+        : 'Upstream text request failed.';
+    return jsonResponse({ error: detail }, 502, corsHeaders);
   }
 }
 

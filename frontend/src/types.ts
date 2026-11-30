@@ -1,7 +1,5 @@
 export type AppStatus = 'idle' | 'listening' | 'processing' | 'error';
 
-export type BackendMode = 'live' | 'local-demo' | 'checking' | 'offline';
-
 export interface LegalPetitionResult {
   transcript: string;
   legal_petition: string;

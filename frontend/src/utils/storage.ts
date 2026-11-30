@@ -5,7 +5,7 @@ export const DEFAULT_LLM_PROVIDER: LlmProvider = 'gemini';
 export const DEFAULT_MODEL_BY_PROVIDER: Record<LlmProvider, string> = {
   gemini: 'gemini-2.5-flash',
   openai: 'gpt-4o',
-  anthropic: 'claude-3-5-haiku-latest',
+  anthropic: 'claude-haiku-4-5-20251001',
   openrouter: 'google/gemini-2.5-flash',
 };
 

@@ -22,8 +22,8 @@ const MODEL_REGISTRY = {
     "Custom..."
   ],
   "Anthropic": [
-    "claude-3-5-haiku-latest",
-    "claude-3-7-sonnet-latest",
+    "claude-haiku-4-5-20251001",
+    "claude-sonnet-4-5-20250929",
     "Custom..."
   ],
   "OpenRouter": [
@@ -72,7 +72,7 @@ const PROVIDER_OPTIONS: ReadonlyArray<{
     registryKey: 'Anthropic',
     label: 'Anthropic (Claude)',
     keyPlaceholder: 'Enter your Anthropic API key (sk-ant-...)',
-    modelPlaceholder: 'e.g. claude-3-5-haiku-latest',
+    modelPlaceholder: 'e.g. claude-haiku-4-5-20251001',
   },
   {
     value: 'openrouter',

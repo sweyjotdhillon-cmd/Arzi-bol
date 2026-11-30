@@ -12,7 +12,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type {
-  BackendMode,
   ExamplePrompt,
   LegalPetitionResult,
 } from '../types';
@@ -75,30 +74,6 @@ export function HomePresentation({
   const [petitionResult, setPetitionResult] =
     useState<LegalPetitionResult | null>(null);
   const [isProcessingExample, setIsProcessingExample] = useState(false);
-  const [backendMode, setBackendMode] = useState<BackendMode>('checking');
-
-  useEffect(() => {
-    let cancelled = false;
-    const stored = loadStoredApiSettings();
-    const hasByokKeys = Boolean(stored.sarvamKey && stored.llmApiKey);
-
-    axios
-      .get<{ mode?: string; hasServerKeys?: boolean }>('/api/health', { timeout: 5000 })
-      .then((res) => {
-        if (cancelled) return;
-        const isLiveServer = res.data?.mode === 'live' || res.data?.hasServerKeys === true;
-        setBackendMode(isLiveServer || hasByokKeys || hasConfiguredKeys ? 'live' : 'local-demo');
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setBackendMode('offline');
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [hasConfiguredKeys]);
 
   useEffect(() => {
     return () => {
@@ -272,7 +247,6 @@ export function HomePresentation({
               <LegalPetitionView
                 result={petitionResult}
                 isProcessing={isProcessingExample}
-                backendMode={backendMode}
               />
             ) : (
               <>

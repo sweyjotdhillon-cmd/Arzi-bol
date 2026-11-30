@@ -9,19 +9,17 @@ import {
   MessageSquareQuote,
   Scale,
 } from 'lucide-react';
-import type { BackendMode, LegalPetitionResult } from '../types';
+import type { LegalPetitionResult } from '../types';
 import { useGlobalError } from './GlobalErrorState';
 
 interface LegalPetitionViewProps {
   result: LegalPetitionResult | null;
   isProcessing: boolean;
-  backendMode: BackendMode;
 }
 
 export function LegalPetitionView({
   result,
   isProcessing,
-  backendMode,
 }: LegalPetitionViewProps) {
   const { showError } = useGlobalError();
   const [copied, setCopied] = useState(false);
@@ -112,11 +110,6 @@ export function LegalPetitionView({
               <Globe className="h-3 w-3" aria-hidden="true" />
               {result.language}
             </span>
-            {backendMode === 'local-demo' && (
-              <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">
-                Local Demo Mode
-              </span>
-            )}
           </div>
         </div>
         <p className="mt-3 text-sm leading-relaxed text-slate-700 italic">

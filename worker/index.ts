@@ -25,7 +25,7 @@ const PROVIDER_MAP: Record<string, LlmProvider> = {
 const DEFAULT_MODELS: Record<LlmProvider, string> = {
   Gemini: 'gemini-2.5-flash',
   OpenAI: 'gpt-4o',
-  Anthropic: 'claude-3-5-haiku-latest',
+  Anthropic: 'claude-haiku-4-5-20251001',
   OpenRouter: 'google/gemini-2.5-flash',
 };
 
@@ -511,7 +511,6 @@ async function draftPetitionWithLlm(
             body: JSON.stringify({
               model: modelName,
               max_tokens: maxTokens,
-              temperature: 0.2,
               system: LEGAL_SYSTEM_PROMPT,
               messages: [{ role: 'user', content: userPrompt }],
             }),

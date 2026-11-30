@@ -50,9 +50,11 @@ Operating entirely on Cloudflare Edge with serverless AI execution costs micro-c
 
 ---
 
-## 🔐 Environment Configuration (`.env`)
+## 🔐 Environment Configuration (`.env` — Optional)
 
-Create a `.env` file at the **root** of the repository (you can copy `.env.example` to `.env`). Populate `SARVAM_API_KEY` and at least one LLM provider key, or leave them blank to supply keys per-session in the UI Settings modal (BYOK):
+> **Recommended:** You do **not** need to configure `.env` or `.dev.vars` to test Arzi-Bol. The easiest way to test is to launch the app, click the **Settings (gear) icon** in the top right, and paste your API keys directly into the UI (Bring Your Own Key).
+
+If you prefer server-level testing, you can optionally create a `.env` file at the **root** of the repository (copy `.env.example` to `.env`) and populate `SARVAM_API_KEY` and at least one LLM provider key:
 
 ```env
 # Speech-to-Text (Required for live transcription)
@@ -77,13 +79,15 @@ VITE_API_URL=/api
 
 Run both the Cloudflare Worker API (`:8788`) and the Vite frontend (`:5173`) with automatic `frontend/dist` building and `.dev.vars` injection:
 
-- **Step 1:** Ensure `.env` is at the root directory.
+- **Step 1 (Optional):** Creating a `.env` file at the root directory is **optional** (only needed if you want to pre-load server-level keys instead of entering them in the UI).
 - **Step 2:** Run:
   ```bash
   docker compose up --build
   ```
   > **Warning:** On the very first run, wait **30–90 seconds** for the `frontend` container to install dependencies and finish compiling `frontend/dist` (before the `worker` service starts) before opening `http://localhost:5173`.
 - **Step 3:** Open `http://localhost:5173` in your browser.
+- **Step 4 (Configure API Keys):**
+  > **Tip (Bring Your Own Key):** The easiest way to test Arzi-Bol is to launch the app, click the **Settings (gear) icon** in the top right, and paste your API keys directly into the UI.
 
 ---
 
@@ -104,12 +108,15 @@ If running directly on your host machine with Node.js, **you must build `fronten
   npm run build
   cd ..
   ```
-- **Step 3:** Create a `.dev.vars` file at the **root** of the project (next to `wrangler.jsonc`), **NOT** inside `worker/`, and populate your API keys (`SARVAM_API_KEY`, `GEMINI_API_KEY`, etc.).
+- **Step 3 (Optional):** Creating a `.dev.vars` file is **optional**. For server-level testing, you may optionally create `.dev.vars` at the **root** of the project (next to `wrangler.jsonc`), **NOT** inside `worker/`, and populate your API keys (`SARVAM_API_KEY`, `GEMINI_API_KEY`, etc.).
 - **Step 4:** Start the local Cloudflare Worker server from the project root:
   ```bash
   npx wrangler dev --local --port 8788 --ip 0.0.0.0
   ```
 - **Step 5:** Open `http://localhost:8788` in your browser.
+  > **Note on Wrangler URLs:** Wrangler will output several URLs (e.g., `192.168.x.x`, `10.x.x.x`, `127.0.0.1`). Always use `http://localhost:8788` or `http://127.0.0.1:8788` in your browser to avoid CORS or secure-context issues on the host machine.
+- **Step 6 (Configure API Keys):**
+  > **Tip (Bring Your Own Key):** The easiest way to test Arzi-Bol is to launch the app, click the **Settings (gear) icon** in the top right, and paste your API keys directly into the UI.
 
 ---
 

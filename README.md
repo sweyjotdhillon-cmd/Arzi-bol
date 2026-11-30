@@ -109,12 +109,14 @@ If running directly on your host machine with Node.js, **you must build `fronten
   cd ..
   ```
 - **Step 3 (Optional):** Creating a `.dev.vars` file is **optional**. For server-level testing, you may optionally create `.dev.vars` at the **root** of the project (next to `wrangler.jsonc`), **NOT** inside `worker/`, and populate your API keys (`SARVAM_API_KEY`, `GEMINI_API_KEY`, etc.).
+  > **Windows users:** Save `.dev.vars` with **LF line endings** (not CRLF). In VS Code, click the `CRLF` indicator in the status bar and select `LF`. Wrangler may mis-parse keys that end with a `\r` character, causing silent authentication failures.
 - **Step 4:** Start the local Cloudflare Worker server from the project root:
   ```bash
   npx wrangler dev --local --port 8788 --ip 0.0.0.0
   ```
+  > **First-time Wrangler users:** `wrangler dev` may open a browser window and prompt you to log in with a **free** Cloudflare account. This is required even for fully local development (Wrangler uses your account to fetch runtime metadata). You do **not** need to deploy anything — a free account is sufficient.
 - **Step 5:** Open `http://localhost:8788` in your browser.
-  > **Note on Wrangler URLs:** Wrangler will output several URLs (e.g., `192.168.x.x`, `10.x.x.x`, `127.0.0.1`). Always use `http://localhost:8788` or `http://127.0.0.1:8788` in your browser to avoid CORS or secure-context issues on the host machine.
+  > **Note on Wrangler URLs:** Wrangler will output several URLs (e.g., `192.168.x.x`, `10.x.x.x`, `127.0.0.1`). Always use `http://localhost:8788` or `http://127.0.0.1:8788` in your browser. In this mode, **all requests (UI and API) go through port 8788** — there is no separate frontend port.
 - **Step 6 (Configure API Keys):**
   > **Tip (Bring Your Own Key):** The easiest way to test Arzi-Bol is to launch the app, click the **Settings (gear) icon** in the top right, and paste your API keys directly into the UI.
 
@@ -126,3 +128,18 @@ If running directly on your host machine with Node.js, **you must build `fronten
 > To test the microphone on a phone (iOS Safari or Android Chrome), you **must** use **Cloudflare Tunnels** (`*.trycloudflare.com`) or **ngrok** (`*.ngrok-free.app`). Mobile browsers strictly block `navigator.mediaDevices.getUserMedia` over plain HTTP LAN IP addresses (e.g., `http://192.168.x.x:5173`), requiring a valid `https://` origin (or `localhost` on the host machine).
 >
 > If you are running Option 1 (Docker), tunnel port 5173 (`cloudflared tunnel --url http://localhost:5173`). If you are running Option 2 (Localhost), tunnel port 8788 (`cloudflared tunnel --url http://localhost:8788`). Both `*.trycloudflare.com` and `*.ngrok-free.app` origins are explicitly permitted by the Worker's CORS validator.
+>
+> **Quick tunnel setup:**
+> ```bash
+> # Install Cloudflare Tunnel (one-time)
+> # macOS:   brew install cloudflared
+> # Windows: winget install Cloudflare.cloudflared
+> # Linux:   https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
+>
+> # Docker (port 5173):
+> cloudflared tunnel --url http://localhost:5173
+>
+> # Localhost (port 8788):
+> cloudflared tunnel --url http://localhost:8788
+> ```
+> Copy the `https://xxxx.trycloudflare.com` URL printed by cloudflared and open it on your phone. The app will display this URL and you can also scan a QR code if your tunnel tool provides one.

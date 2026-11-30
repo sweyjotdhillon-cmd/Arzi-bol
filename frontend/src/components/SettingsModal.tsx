@@ -307,7 +307,7 @@ export function SettingsModal({ isOpen, onClose, onSaved }: SettingsModalProps) 
                 API Configuration (Bring Your Own Key)
               </h2>
               <p className="text-xs text-slate-500">
-                Stored locally in your browser. Zero server-side key retention.
+                Stored in session storage for this tab only. Zero server-side key retention.
               </p>
             </div>
           </div>
@@ -479,7 +479,7 @@ export function SettingsModal({ isOpen, onClose, onSaved }: SettingsModalProps) 
           <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" aria-hidden="true" />
             <span>
-              Your keys remain in your browser&apos;s <code className="font-mono">localStorage</code> and exist only in server RAM during the request.
+              Your keys remain in your browser&apos;s <code className="font-mono">sessionStorage</code> (automatically cleared when you close this tab) and exist only in server RAM during the request.
             </span>
           </div>
 

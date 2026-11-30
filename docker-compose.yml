@@ -15,7 +15,6 @@ services:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-http://localhost:5173,http://127.0.0.1:5173}
-      - API_SECRET_TOKEN=${API_SECRET_TOKEN:-}
     command: >
       sh -c '
       echo "SARVAM_API_KEY=$${SARVAM_API_KEY}" > .dev.vars &&
@@ -24,34 +23,29 @@ services:
       echo "ANTHROPIC_API_KEY=$${ANTHROPIC_API_KEY}" >> .dev.vars &&
       echo "OPENROUTER_API_KEY=$${OPENROUTER_API_KEY}" >> .dev.vars &&
       echo "ALLOWED_ORIGIN=$${ALLOWED_ORIGIN}" >> .dev.vars &&
-      echo "API_SECRET_TOKEN=$${API_SECRET_TOKEN}" >> .dev.vars &&
       npx wrangler dev --local --port 8788 --ip 0.0.0.0
       '
-    depends_on:
-      frontend:
-        condition: service_healthy
     networks:
       - arzibol-net
     restart: unless-stopped
 
   frontend:
-    image: node:22-alpine
-    working_dir: /app
-    command: sh -c "npm install && npm run build && npm run dev -- --host 0.0.0.0 --port 5173"
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api
+    container_name: frontend
     ports:
       - "5173:5173"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    environment:
-      - VITE_API_URL=/api
-      - API_PROXY_TARGET=http://worker:8788
+    depends_on:
+      - worker
     healthcheck:
-      test: ["CMD-SHELL", "test -f /app/dist/index.html && node -e \"fetch('http://127.0.0.1:5173').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:5173/ || exit 1"]
       interval: 5s
       timeout: 3s
-      retries: 30
-      start_period: 10s
+      retries: 10
+      start_period: 5s
     networks:
       - arzibol-net
     restart: unless-stopped

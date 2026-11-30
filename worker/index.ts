@@ -10,14 +10,6 @@ export interface Env {
   ANTHROPIC_API_KEY?: string;
   OPENROUTER_API_KEY?: string;
   ALLOWED_ORIGIN?: string;
-  /** Optional shared-secret token for endpoint protection (Finding B1-1).
-   *  When set, all POST requests to /api/* must include the header
-   *  `X-Api-Token: <value>` or they are rejected with 401. */
-  API_SECRET_TOKEN?: string;
-  /** Optional shared-secret guard (Audit Finding 1.1).
-   *  When set, all POST requests to /api/* must include the header
-   *  `x-api-secret: <value>` or they are rejected with 401 Unauthorized. */
-  ARZI_BOL_API_SECRET?: string;
 }
 
 type LlmProvider = 'Gemini' | 'OpenAI' | 'Anthropic' | 'OpenRouter';
@@ -315,7 +307,7 @@ function validateCors(
         'Access-Control-Allow-Origin': requestOrigin,
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
         'Access-Control-Allow-Headers':
-          'Content-Type, Authorization, X-Requested-With, x-api-secret, X-Api-Token',
+          'Content-Type, Authorization, X-Requested-With',
         'Access-Control-Max-Age': '86400',
         Vary: 'Origin',
       },
@@ -1012,37 +1004,6 @@ export default {
             405,
             corsHeaders
           );
-        }
-
-        // Audit Finding 1.1: Shared-secret authentication guard.
-        // If ARZI_BOL_API_SECRET is configured on the server, require callers
-        // to pass a matching `x-api-secret` header or reject with 401.
-        const arziBolSecret = (env.ARZI_BOL_API_SECRET || '').trim();
-        if (arziBolSecret) {
-          const clientSecret = (request.headers.get('x-api-secret') || '').trim();
-          if (!clientSecret || clientSecret !== arziBolSecret) {
-            return jsonResponse(
-              { error: 'Unauthorized.' },
-              401,
-              corsHeaders
-            );
-          }
-        }
-
-        // Finding B1-1: Optional shared-secret endpoint protection.
-        // Set API_SECRET_TOKEN in .dev.vars or Cloudflare Secrets to restrict
-        // POST access to callers who know the token. When set, all POST requests
-        // to /api/* must include the header `X-Api-Token: <token>`.
-        const secretToken = (env.API_SECRET_TOKEN || '').trim();
-        if (secretToken) {
-          const clientToken = (request.headers.get('X-Api-Token') || '').trim();
-          if (!clientToken || clientToken !== secretToken) {
-            return jsonResponse(
-              { error: 'Unauthorized.' },
-              401,
-              corsHeaders
-            );
-          }
         }
 
         const rateLimit = checkPostRateLimit(request);

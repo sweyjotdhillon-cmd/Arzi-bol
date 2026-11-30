@@ -454,91 +454,76 @@ export function VoiceRecorder({
       activeRecorder.onstop = async () => {
         const chunks = mediaChunksRef.current;
         mediaChunksRef.current = [];
-        // Finding A1-2: Capture the context ref BEFORE teardown, then call
-        // teardown(false) which preserves audioContextRef.current. If the ref
-        // is somehow null at this point (e.g. race with component unmount),
-        // fall back to a fresh temporary AudioContext for decodeAudioData.
-        const ctx = audioContextRef.current;
-        teardownAudioGraph(false);
+        teardownAudioGraph(true);
 
-        // Determine the decode context: prefer the existing one (not yet closed),
-        // otherwise create a minimal temporary context for the fallback path.
-        let decodeCtx: AudioContext | null = null;
-        let ownedDecodeCtx = false; // true if we created it and must close it
-        if (ctx && ctx.state !== 'closed') {
-          decodeCtx = ctx;
-        } else if (chunks.length > 0) {
-          try {
-            const AudioContextCtor = getAudioContextConstructor();
-            if (AudioContextCtor) {
-              decodeCtx = new AudioContextCtor();
-              ownedDecodeCtx = true;
-            }
-          } catch {
-            // Will fall through to "No audio was captured" error below
-          }
+        if (!wasRecording || !isMountedRef.current) {
+          return;
+        }
+        setSecondsRemaining(MAX_RECORDING_SECONDS);
+
+        if (chunks.length === 0) {
+          const msg =
+            'No audio was captured. Please speak into your microphone and try again.';
+          setRecorderState('error');
+          setErrorMessage(msg);
+          return;
         }
 
-        try {
-          if (!wasRecording || !isMountedRef.current) {
-            return;
-          }
-          setSecondsRemaining(MAX_RECORDING_SECONDS);
+        // Instantiate a fresh AudioContext strictly for decoding recorded chunks,
+        // completely independent of the main audioContextRef torn down above.
+        const AudioContextCtor =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext;
+        if (!AudioContextCtor) {
+          setRecorderState('error');
+          setErrorMessage(
+            'Unable to encode recorded audio to WAV. Please try again.'
+          );
+          return;
+        }
 
-          if (chunks.length === 0 || !decodeCtx) {
+        const decodeCtx = new AudioContextCtor();
+        try {
+          const rawBlob = new Blob(chunks, {
+            type: activeRecorder.mimeType || 'audio/webm',
+          });
+          const decoded = await decodeCtx.decodeAudioData(
+            await rawBlob.arrayBuffer()
+          );
+          if (decoded.numberOfChannels === 0 || decoded.length === 0) {
             const msg =
               'No audio was captured. Please speak into your microphone and try again.';
             setRecorderState('error');
             setErrorMessage(msg);
             return;
           }
-
-          try {
-            const rawBlob = new Blob(chunks, {
-              type: activeRecorder.mimeType || 'audio/webm',
-            });
-            const decoded = await decodeCtx.decodeAudioData(await rawBlob.arrayBuffer());
-            if (decoded.numberOfChannels === 0 || decoded.length === 0) {
-              const msg =
-                'No audio was captured. Please speak into your microphone and try again.';
-              setRecorderState('error');
-              setErrorMessage(msg);
-              return;
-            }
-            const channelData = new Float32Array(decoded.getChannelData(0));
-            const wavData = encodeWav([[channelData]], decoded.sampleRate);
-            if (wavData.byteLength > MAX_AUDIO_BYTES) {
-              const msg =
-                'Recorded audio exceeds the 10MB upload limit. Please record a shorter statement.';
-              setRecorderState('error');
-              setErrorMessage(msg);
-              return;
-            }
-            const wavBlob = new Blob([wavData], { type: 'audio/wav' });
-            setRecordedBlob(wavBlob);
-            if (autoSubmit) {
-              void submitRecording(wavBlob);
-            } else {
-              setRecorderState('idle');
-            }
-          } catch {
+          const channelData = new Float32Array(decoded.getChannelData(0));
+          const wavData = encodeWav([[channelData]], decoded.sampleRate);
+          if (wavData.byteLength > MAX_AUDIO_BYTES) {
+            const msg =
+              'Recorded audio exceeds the 10MB upload limit. Please record a shorter statement.';
             setRecorderState('error');
-            setErrorMessage(
-              'Unable to encode recorded audio to WAV. Please try again.'
-            );
+            setErrorMessage(msg);
+            return;
           }
+          const wavBlob = new Blob([wavData], { type: 'audio/wav' });
+          setRecordedBlob(wavBlob);
+          if (autoSubmit) {
+            void submitRecording(wavBlob);
+          } else {
+            setRecorderState('idle');
+          }
+        } catch {
+          setRecorderState('error');
+          setErrorMessage(
+            'Unable to encode recorded audio to WAV. Please try again.'
+          );
         } finally {
-          // Close the original context (via ref, in case it was not closed yet)
-          const ctxToClose = audioContextRef.current;
-          audioContextRef.current = null;
-          if (ctxToClose && ctxToClose.state !== 'closed') {
-            ctxToClose.close().catch(() => {
-              // Ignore AudioContext close errors
+          if (decodeCtx.state !== 'closed') {
+            decodeCtx.close().catch(() => {
+              // Ignore temporary decode AudioContext close errors
             });
-          }
-          // Also close any temporary decode context we created for the fallback
-          if (ownedDecodeCtx && decodeCtx && decodeCtx.state !== 'closed') {
-            decodeCtx.close().catch(() => {});
           }
         }
       };

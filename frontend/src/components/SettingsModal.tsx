@@ -11,6 +11,7 @@ import {
 
 const MODEL_REGISTRY = {
   "Gemini": [
+    "gemini-3.1-flash-lite",
     "gemini-2.5-flash",
     "gemini-2.5-pro",
     "Custom..."
@@ -59,7 +60,7 @@ const PROVIDER_OPTIONS: ReadonlyArray<{
     registryKey: 'Gemini',
     label: 'Gemini',
     keyPlaceholder: 'Enter your Google Gemini API key',
-    modelPlaceholder: 'e.g. gemini-2.5-flash or models/gemini-2.5-flash',
+    modelPlaceholder: 'e.g. gemini-3.1-flash-lite or models/gemini-3.1-flash-lite',
   },
   {
     value: 'openai',
@@ -437,6 +438,32 @@ export function SettingsModal({ isOpen, onClose, onSaved }: SettingsModalProps) 
                 </option>
               ))}
             </select>
+
+            {llmProvider === 'gemini' && (
+              <div
+                className="mt-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50 via-blue-50 to-sky-50 p-3 sm:p-4 text-sm sm:text-base text-slate-800 shadow-sm ring-1 ring-indigo-500/15 transition-all duration-200 hover:border-indigo-300 hover:shadow-md"
+                role="status"
+              >
+                <p className="leading-snug text-slate-700">
+                  ✨ <span className="font-semibold text-indigo-950">Recommended: Gemini 3.1 Flash-Lite.</span>{' '}
+                  For the fastest, most reliable legal petition generation, we highly recommend using this model.
+                </p>
+                {selectedModelOption !== 'gemini-3.1-flash-lite' ? (
+                  <button
+                    type="button"
+                    onClick={() => handleModelOptionChange('gemini-3.1-flash-lite')}
+                    className="shrink-0 self-start sm:self-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1"
+                  >
+                    Use Recommended
+                  </button>
+                ) : (
+                  <span className="inline-flex shrink-0 items-center gap-1 self-start sm:self-center rounded-full border border-indigo-200 bg-white/90 px-2.5 py-1 text-xs font-semibold text-indigo-700 shadow-2xs">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                    Active
+                  </span>
+                )}
+              </div>
+            )}
 
             {isCustomModelSelected && (
               <div className="mt-2">

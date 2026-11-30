@@ -642,6 +642,9 @@ async function draftPetitionWithLlm(
 
     case 'Gemini': {
       const cleanModel = modelName.replace(/^models\//i, '');
+      if (!/^[a-zA-Z0-9._-]+$/.test(cleanModel)) {
+        throw new ApiHttpError('Invalid Gemini model name format.', 400);
+      }
       const endpoint =
         'https://generativelanguage.googleapis.com/v1beta/models/' +
         cleanModel +

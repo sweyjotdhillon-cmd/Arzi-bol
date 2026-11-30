@@ -12,7 +12,7 @@ Designed from the ground up for **Zero-Trust BYOK Security**, **Multi-LLM Dynami
 
 - **Omni-Browser Web Audio Stabilization:** Client-side Web Audio API (`AudioWorkletNode`) captures and encodes microphone input directly into **16 kHz, 16-bit PCM `audio/wav`** (capped at 29 seconds with auto-submit). This bypasses Safari/iOS WebKit, Brave, and Chrome `MediaRecorder` WebM/Opus codec incompatibilities.
 - **Zero-Trust BYOK Security:** Bring Your Own Key (BYOK) support via the in-app Settings modal or server-side environment secrets. Powered by Cloudflare Workers (`worker/index.ts`), audio buffers and API keys exist strictly in volatile RAM for the duration of a single request—nothing is logged or written to disk.
-- **Multi-LLM Dynamic Routing:** Dynamically routes requests to the user's selected provider and model across **Google Gemini** (`gemini-2.5-flash`), **OpenAI** (`gpt-4o`), **Anthropic** (`claude-3-5-haiku-latest`), and **OpenRouter** (`google/gemini-2.5-flash`), with support for custom model identifiers.
+- **Multi-LLM Dynamic Routing:** Dynamically routes requests to the user's selected provider and model across **Google Gemini** (`gemini-3.1-flash-lite`), **OpenAI** (`gpt-4o`), **Anthropic** (`claude-3-5-haiku-latest`), and **OpenRouter** (`google/gemini-2.5-flash`), with support for custom model identifiers.
 - **Deep Indian Statutory Mapping:** An advocate-grade system prompt maps transcribed grievances to **BNS 2023**, **IPC 1860** (where applicable), and specialized acts including the **IT Act**, **POCSO**, **PWDVA**, **SC/ST (Prevention of Atrocities) Act**, and **Motor Vehicles Act**.
 - **Anti-Prompt Injection Hardening:** Untrusted voice transcripts are strictly delimited and sanitized against prompt-injection attempts before reaching the legal drafting model.
 
@@ -53,6 +53,8 @@ Operating entirely on Cloudflare Edge with serverless AI execution costs micro-c
 ## 🔐 Environment Configuration (`.env` — Optional)
 
 > **Recommended:** You do **not** need to configure `.env` or `.dev.vars` to test Arzi-Bol. The easiest way to test is to launch the app, click the **Settings (gear) icon** in the top right, and paste your API keys directly into the UI (Bring Your Own Key).
+>
+> ✨ **Model Recommendation (BYOK):** When using **Google Gemini**, we strongly recommend selecting **`gemini-3.1-flash-lite`** (our default) for the lowest latency, highest reliability, and most consistent legal petition generation during evaluation.
 
 If you prefer server-level testing, you can optionally create a `.env` file at the **root** of the repository (copy `.env.example` to `.env`) and populate `SARVAM_API_KEY` and at least one LLM provider key:
 

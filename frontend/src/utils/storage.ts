@@ -110,3 +110,27 @@ export function loadStoredApiSettings(): StoredApiSettings {
     return { ...inMemorySettingsFallback };
   }
 }
+
+/**
+ * Finding B3-2: Clears all stored BYOK API keys and resets provider/model
+ * preferences from both localStorage and the in-memory fallback.
+ */
+export function clearStoredApiSettings(): void {
+  inMemorySettingsFallback = {
+    sarvamKey: '',
+    llmProvider: DEFAULT_LLM_PROVIDER,
+    llmApiKey: '',
+    llmModel: DEFAULT_MODEL_BY_PROVIDER[DEFAULT_LLM_PROVIDER],
+  };
+  useInMemoryFallback = false;
+  try {
+    window.localStorage.removeItem(API_STORAGE_KEYS.sarvam);
+    window.localStorage.removeItem(API_STORAGE_KEYS.llmProvider);
+    window.localStorage.removeItem(API_STORAGE_KEYS.llmApiKey);
+    window.localStorage.removeItem(API_STORAGE_KEYS.llmModel);
+    window.localStorage.removeItem(API_STORAGE_KEYS.gemini);
+    window.localStorage.removeItem(API_STORAGE_KEYS.geminiModel);
+  } catch {
+    // Ignore storage access errors
+  }
+}

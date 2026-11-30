@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import {
   ArrowRight,
@@ -74,14 +74,21 @@ export function HomePresentation({
   const [petitionResult, setPetitionResult] =
     useState<LegalPetitionResult | null>(null);
   const [isProcessingExample, setIsProcessingExample] = useState(false);
+  const capturedAudioUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
+    capturedAudioUrlRef.current = capturedAudio?.url ?? null;
+  }, [capturedAudio]);
+
+  // Finding B3-1: Always revoke the latest audio object URL on unmount
+  useEffect(() => {
     return () => {
-      if (capturedAudio?.url) {
-        URL.revokeObjectURL(capturedAudio.url);
+      if (capturedAudioUrlRef.current) {
+        URL.revokeObjectURL(capturedAudioUrlRef.current);
+        capturedAudioUrlRef.current = null;
       }
     };
-  }, [capturedAudio]);
+  }, []);
 
   const handleRecordingComplete = (
     audioBlob: Blob,

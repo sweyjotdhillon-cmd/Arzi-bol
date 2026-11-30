@@ -15,6 +15,7 @@ services:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-http://localhost:5173,http://127.0.0.1:5173}
+      - API_SECRET_TOKEN=${API_SECRET_TOKEN:-}
     command: >
       sh -c '
       echo "SARVAM_API_KEY=$${SARVAM_API_KEY}" > .dev.vars &&
@@ -23,7 +24,8 @@ services:
       echo "ANTHROPIC_API_KEY=$${ANTHROPIC_API_KEY}" >> .dev.vars &&
       echo "OPENROUTER_API_KEY=$${OPENROUTER_API_KEY}" >> .dev.vars &&
       echo "ALLOWED_ORIGIN=$${ALLOWED_ORIGIN}" >> .dev.vars &&
-      npx wrangler dev index.ts --local --port 8788 --ip 0.0.0.0
+      echo "API_SECRET_TOKEN=$${API_SECRET_TOKEN}" >> .dev.vars &&
+      npx wrangler dev --local --port 8788 --ip 0.0.0.0
       '
     depends_on:
       frontend:

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, Eye, EyeOff, KeyRound, ShieldCheck, X } from 'lucide-react';
 import { useGlobalError } from './GlobalErrorState';
 import {
+  clearStoredApiSettings,
   loadStoredApiSettings,
   normalizeLlmProvider,
   saveStoredApiSettings,
@@ -457,6 +458,9 @@ export function SettingsModal({ isOpen, onClose, onSaved }: SettingsModalProps) 
                   autoFocus
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Allowed characters: letters, numbers, <code className="font-mono">. _ : / -</code>
+                </p>
               </div>
             )}
 
@@ -487,20 +491,45 @@ export function SettingsModal({ isOpen, onClose, onSaved }: SettingsModalProps) 
           )}
 
           {/* Actions */}
-          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <button
               type="button"
-              onClick={onClose}
-              className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              onClick={() => {
+                clearStoredApiSettings();
+                const reset = loadStoredApiSettings();
+                setSarvamApiKey('');
+                setLlmApiKey('');
+                setLlmProvider(reset.llmProvider);
+                setSelectedModelOption(getModelsForProvider(reset.llmProvider)[0]);
+                setCustomModelText('');
+                setModelError(null);
+                setSavedFeedback(false);
+                onSaved?.({
+                  sarvamApiKey: '',
+                  llmProvider: reset.llmProvider,
+                  llmApiKey: '',
+                  llmModel: reset.llmModel,
+                });
+              }}
+              className="inline-flex items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700 transition hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
             >
-              Cancel
+              Clear Keys
             </button>
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-            >
-              Save Configuration
-            </button>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+              >
+                Save Configuration
+              </button>
+            </div>
           </div>
         </form>
       </div>

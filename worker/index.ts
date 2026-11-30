@@ -23,10 +23,10 @@ const PROVIDER_MAP: Record<string, LlmProvider> = {
 };
 
 const DEFAULT_MODELS: Record<LlmProvider, string> = {
-  Gemini: 'gemini-2.5-flash',
+  Gemini: 'gemini-1.5-flash',
   OpenAI: 'gpt-4o',
   Anthropic: 'claude-haiku-4-5-20251001',
-  OpenRouter: 'google/gemini-2.5-flash',
+  OpenRouter: 'google/gemini-1.5-flash',
 };
 
 const SAFE_MODEL_REGEX = /^[a-zA-Z0-9._:/-]+$/;
@@ -641,10 +641,8 @@ async function draftPetitionWithLlm(
     }
 
     case 'Gemini': {
-      const normalizedGeminiModel = modelName.replace(/^models\//i, '');
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        normalizedGeminiModel
-      )}:generateContent`;
+      const cleanModel = modelName.replace(/models\//gi, '').trim() || 'gemini-1.5-flash';
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent`;
 
       const response = await fetchWithTimeout(endpoint, {
         method: 'POST',

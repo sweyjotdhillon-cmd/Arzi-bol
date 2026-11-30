@@ -11,8 +11,8 @@ import {
 
 const MODEL_REGISTRY = {
   "Gemini": [
-    "gemini-2.5-flash",
-    "gemini-2.5-pro",
+    "gemini-1.5-flash",
+    "gemini-1.5-pro",
     "Custom..."
   ],
   "OpenAI": [
@@ -28,7 +28,7 @@ const MODEL_REGISTRY = {
     "Custom..."
   ],
   "OpenRouter": [
-    "google/gemini-2.5-flash",
+    "google/gemini-1.5-flash",
     "anthropic/claude-3.5-sonnet",
     "openai/gpt-4o",
     "meta-llama/llama-3.1-8b-instruct",
@@ -59,7 +59,7 @@ const PROVIDER_OPTIONS: ReadonlyArray<{
     registryKey: 'Gemini',
     label: 'Gemini',
     keyPlaceholder: 'Enter your Google Gemini API key',
-    modelPlaceholder: 'e.g. gemini-2.5-flash or models/gemini-2.5-flash',
+    modelPlaceholder: 'e.g. gemini-1.5-flash or models/gemini-1.5-flash',
   },
   {
     value: 'openai',
@@ -80,7 +80,7 @@ const PROVIDER_OPTIONS: ReadonlyArray<{
     registryKey: 'OpenRouter',
     label: 'OpenRouter',
     keyPlaceholder: 'Enter your OpenRouter API key (sk-or-...)',
-    modelPlaceholder: 'e.g. google/gemini-2.5-flash',
+    modelPlaceholder: 'e.g. google/gemini-1.5-flash',
   },
 ];
 

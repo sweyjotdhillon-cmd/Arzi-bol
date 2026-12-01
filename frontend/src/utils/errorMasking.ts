@@ -67,18 +67,20 @@ export function maskErrorMessage(error: unknown, fallback?: string): string {
     normalized.includes('load failed') ||
     normalized.includes('econnrefused') ||
     normalized.includes('econnaborted') ||
-    normalized.includes('timeout') ||
     normalized.includes('enotfound')
   ) {
     return 'Network error occurred while contacting AI models.';
   }
 
-  if (
-    normalized.includes('500') ||
-    normalized.includes('502') ||
-    normalized.includes('503') ||
-    normalized.includes('504')
-  ) {
+  if (normalized.includes('504') || normalized.includes('timeout')) {
+    return 'Request timed out. The AI provider took too long to respond. Please try again.';
+  }
+
+  if (normalized.includes('503')) {
+    return 'The AI provider is currently overloaded. Please wait a moment and try again.';
+  }
+
+  if (normalized.includes('500') || normalized.includes('502')) {
     return 'Service temporarily unavailable. Please try again shortly.';
   }
 

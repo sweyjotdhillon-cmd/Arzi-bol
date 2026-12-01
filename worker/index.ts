@@ -341,14 +341,82 @@ function jsonResponse(
   });
 }
 
+const MAX_UPSTREAM_RETRIES = 2;
+const RETRY_BASE_DELAYS_MS = [500, 1500] as const;
+const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+function sleepWithAbort(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) {
+    return Promise.reject(new ApiHttpError('Upstream request timed out.', 504));
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(delayTimer);
+      reject(new ApiHttpError('Upstream request timed out.', 504));
+    };
+    const delayTimer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 async function fetchWithTimeout(
   url: string,
   init: RequestInit
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+
+  let safeTarget = 'upstream';
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const parsed = new URL(url);
+    safeTarget = `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    // Keep generic label if URL parsing fails
+  }
+
+  try {
+    for (let attempt = 0; attempt <= MAX_UPSTREAM_RETRIES; attempt += 1) {
+      try {
+        const response = await fetch(url, { ...init, signal: controller.signal });
+        if (
+          TRANSIENT_HTTP_STATUSES.has(response.status) &&
+          attempt < MAX_UPSTREAM_RETRIES
+        ) {
+          await response.body?.cancel().catch(() => {});
+          const baseDelay = RETRY_BASE_DELAYS_MS[attempt] ?? 1500;
+          const jitter = Math.floor(Math.random() * 250);
+          const delayMs = baseDelay + jitter;
+          console.warn(
+            `[fetchWithTimeout] Transient HTTP ${response.status} from ${safeTarget}; retrying (${attempt + 1}/${MAX_UPSTREAM_RETRIES}) in ${delayMs}ms`
+          );
+          await sleepWithAbort(delayMs, controller.signal);
+          continue;
+        }
+        return response;
+      } catch (err: unknown) {
+        if (
+          controller.signal.aborted ||
+          (err instanceof Error && err.name === 'AbortError')
+        ) {
+          throw new ApiHttpError('Upstream request timed out.', 504);
+        }
+        if (err instanceof TypeError && attempt < MAX_UPSTREAM_RETRIES) {
+          const baseDelay = RETRY_BASE_DELAYS_MS[attempt] ?? 1500;
+          const jitter = Math.floor(Math.random() * 250);
+          const delayMs = baseDelay + jitter;
+          console.warn(
+            `[fetchWithTimeout] Transient network TypeError from ${safeTarget}; retrying (${attempt + 1}/${MAX_UPSTREAM_RETRIES}) in ${delayMs}ms`
+          );
+          await sleepWithAbort(delayMs, controller.signal);
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw new ApiHttpError('Upstream request failed after retries.', 502);
   } finally {
     clearTimeout(timer);
   }
